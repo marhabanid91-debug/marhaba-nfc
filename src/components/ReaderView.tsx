@@ -517,7 +517,7 @@ function EmergencyReader({ identity, color }: { identity: any; color: string }) 
         <ReaderAvatar photo={d?.photo} emoji="🚨" color={color} />
         <h2 style={{ fontWeight: 800, fontSize: 22, margin: "0 0 4px" }}>{displayName}</h2>
         <div style={{ fontSize: 13, color, fontWeight: 600 }}>
-          {lang === "ar" ? "بطاقة الطوارئ" : "Emergency Card"}
+          {lang === "ar" ? "بطاقة الأمان" : "Safety Card"}
         </div>
         {identity?.serialNumber && (
           <div style={{ fontSize: 11, color: "var(--muted-foreground)", marginTop: 6 }}>{identity.serialNumber}</div>
@@ -565,8 +565,20 @@ function EmergencyReader({ identity, color }: { identity: any; color: string }) 
           {visibleContacts.map((c: any, i: number) => (
             <div key={i} style={{ marginBottom: i < visibleContacts.length - 1 ? 12 : 0 }}>
               <div style={{ fontWeight: 600 }}>{c.name || noData}</div>
-              <a href={`tel:${c.phone}`} style={{ color, fontSize: 15, fontWeight: 700, textDecoration: "none", display: "block" }}>{c.phone}</a>
               {c.relationship && <div style={{ fontSize: 12, color: "var(--muted-foreground)" }}>{c.relationship}</div>}
+              {/* الرقم لا يظهر مكشوفاً: زر اتصال فقط */}
+              <a
+                href={`tel:${c.phone}`}
+                data-stat="contact"
+                style={{
+                  display: "block", textAlign: "center", marginTop: 8, padding: "13px", borderRadius: 12,
+                  background: color, color: "#fff", fontWeight: 700, fontSize: 15, textDecoration: "none",
+                }}
+              >
+                📞 {visibleContacts.length === 1
+                  ? (lang === "ar" ? "اتصل بولي الأمر" : "Call the guardian")
+                  : (lang === "ar" ? `اتصل بـ${c.name || c.relationship || "ولي الأمر"}` : `Call ${c.name || c.relationship || "guardian"}`)}
+              </a>
             </div>
           ))}
         </div>
