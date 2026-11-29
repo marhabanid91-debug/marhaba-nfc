@@ -3,7 +3,7 @@ import { addDone, clearFlow, getDone, wasAsked } from "../lib/createFlow";
 
 type Step = "emergency" | "business" | "events";
 const steps: { key: Step; ar: string; en: string; icon: string }[] = [
-  { key: "emergency", ar: "الطوارئ", en: "Emergency", icon: "🚨" },
+  { key: "emergency", ar: "الأمان", en: "Safety", icon: "🚨" },
   { key: "business", ar: "الأعمال", en: "Business", icon: "💼" },
   { key: "events", ar: "الفعاليات", en: "Events", icon: "🎪" },
 ];
