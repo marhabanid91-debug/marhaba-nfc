@@ -6,7 +6,7 @@ import HomeMenu from "./HomeMenu";
 
 export const modeConfig: Record<ActiveMode, { icon: string; color: string; label: { ar: string; en: string } }> = {
   business: { icon: "💼", color: "var(--business)", label: { ar: "الأعمال", en: "Business" } },
-  emergency: { icon: "🚨", color: "var(--emergency)", label: { ar: "الطوارئ", en: "Emergency" } },
+  emergency: { icon: "🚨", color: "var(--emergency)", label: { ar: "الأمان", en: "Safety" } },
   events: { icon: "🎪", color: "var(--events)", label: { ar: "الفعاليات", en: "Events" } },
 };
 
