@@ -164,45 +164,6 @@ export default function CardScanScreen() {
           </p>
         </div>
 
-        {/* ── Two main CTA buttons — shown only in input phase ── */}
-        {phase === "input" && (
-          <div style={{ width: "100%", maxWidth: 380, marginBottom: 28 }} className="fade-in">
-            {/* Login */}
-            <button
-              className="btn-primary"
-              onClick={() => { setAuthMode("login"); setScreen("auth"); }}
-              style={{ marginBottom: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
-              {isAr ? "الدخول إلى المنصة" : "Sign In to Platform"}
-            </button>
-            {/* Register */}
-            <button
-              onClick={() => { setAuthMode("register"); setScreen("auth"); }}
-              style={{
-                width: "100%", height: 48, borderRadius: 12,
-                background: "rgba(201,168,76,0.1)",
-                border: "1.5px solid rgba(201,168,76,0.35)",
-                color: "#c9a84c", fontSize: 15, fontWeight: 700,
-                cursor: "pointer", fontFamily: "inherit",
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
-              {isAr ? "إنشاء هويتك الذكية" : "Create Your Smart Identity"}
-            </button>
-
-            {/* Divider */}
-            <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "20px 0 0" }}>
-              <div style={{ flex: 1, height: 1, background: "var(--border-strong)" }} />
-              <span style={{ fontSize: 12, color: "var(--muted-foreground)", whiteSpace: "nowrap" }}>
-                {isAr ? "أو تحقق من كودك أدناه" : "or verify your code below"}
-              </span>
-              <div style={{ flex: 1, height: 1, background: "var(--border-strong)" }} />
-            </div>
-          </div>
-        )}
-
         {/* Input phase */}
         {(phase === "input" || phase === "not_found") && (
           <div style={{ width: "100%", maxWidth: 380 }} className="fade-in">
@@ -273,8 +234,23 @@ export default function CardScanScreen() {
               disabled={!serial.trim()}
               style={{ opacity: !serial.trim() ? 0.5 : 1, cursor: !serial.trim() ? "not-allowed" : "pointer" }}
             >
-              {isAr ? "تحقق من الكود" : "Check Code"}
+              {isAr ? "ابدأ" : "Start"}
             </button>
+
+            {/* تسجيل الدخول: رابط صغير لمن لديه حساب */}
+            <div style={{ textAlign: "center", marginTop: 22, fontSize: 14, color: "var(--muted-foreground)" }}>
+              {isAr ? "لديك حساب؟ " : "Already have an account? "}
+              <button
+                onClick={() => { setAuthMode("login"); setScreen("auth"); }}
+                style={{
+                  background: "none", border: "none", padding: 0, cursor: "pointer",
+                  color: "#c9a84c", fontWeight: 700, fontSize: 14, fontFamily: "inherit",
+                  textDecoration: "underline", textUnderlineOffset: 4,
+                }}
+              >
+                {isAr ? "تسجيل الدخول" : "Sign in"}
+              </button>
+            </div>
 
           </div>
         )}
