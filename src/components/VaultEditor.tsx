@@ -143,7 +143,7 @@ export default function VaultEditor({
           background: "rgba(201,168,76,0.1)", border: "1px solid rgba(201,168,76,0.35)",
         }}>
           ℹ️ {ar
-            ? `هويتك الآن في وضع «${activeMode === "emergency" ? "الأعمال أو الفعاليات" : activeMode === "business" ? "الطوارئ أو الفعاليات" : "الفعاليات"}»، فلن يظهر هذا القسم للقارئ إلا بعد ضبط الوضع النشط على «${scope === "emergency" ? "الطوارئ" : "الأعمال"}» (من الرئيسية ← تفاصيل الهوية).`
+            ? `هويتك الآن في وضع «${activeMode === "emergency" ? "الأعمال أو الفعاليات" : activeMode === "business" ? "الأمان أو الفعاليات" : "الفعاليات"}»، فلن يظهر هذا القسم للقارئ إلا بعد ضبط الوضع النشط على «${scope === "emergency" ? "الأمان" : "الأعمال"}» (من الرئيسية ← تفاصيل الهوية).`
             : `This identity's active mode is different, so this section shows to readers only when the active mode is ${scope}.`}
         </div>
       )}
