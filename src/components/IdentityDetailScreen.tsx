@@ -7,7 +7,7 @@ import { modeConfig, identityDisplayName } from "./HomeScreen";
 
 const editSections = [
   { screen: "business" as const, icon: "💼", ar: "بيانات الأعمال", en: "Business Data", color: "var(--business)" },
-  { screen: "emergency" as const, icon: "🚨", ar: "بيانات الطوارئ", en: "Emergency Data", color: "var(--emergency)" },
+  { screen: "emergency" as const, icon: "🚨", ar: "بيانات الأمان", en: "Safety Data", color: "var(--emergency)" },
   { screen: "events" as const, icon: "🎪", ar: "بيانات الفعاليات", en: "Events Data", color: "var(--events)" },
 ];
 
