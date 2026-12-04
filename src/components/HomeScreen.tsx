@@ -3,6 +3,7 @@ import { useApp } from "../context/AppContext";
 import marhabaLogo from "../imports/marhaba-logo.png";
 import { ActiveMode, Identity } from "../types";
 import HomeMenu from "./HomeMenu";
+import AlertsBanner from "./AlertsBanner";
 
 export const modeConfig: Record<ActiveMode, { icon: string; color: string; label: { ar: string; en: string } }> = {
   business: { icon: "💼", color: "var(--business)", label: { ar: "الأعمال", en: "Business" } },
@@ -119,6 +120,8 @@ export default function HomeScreen() {
             </svg>
           </button>
         </div>
+
+        <AlertsBanner />
 
         {/* Add identity button */}
         <button
