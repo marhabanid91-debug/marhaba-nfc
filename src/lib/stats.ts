@@ -3,7 +3,7 @@ import { supabase } from "./supabase";
 export type StatKind = "gift" | "business" | "events";
 
 // معرّف جهاز عشوائي مجهول، يُحفظ في المتصفح فقط (لا اسم ولا رقم ولا موقع)
-function deviceId(): string {
+export function deviceId(): string {
   try {
     let id = localStorage.getItem("mh_dev");
     if (!id) {
