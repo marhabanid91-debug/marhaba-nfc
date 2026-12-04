@@ -13,6 +13,7 @@ import DeliveryConfirm from "./DeliveryConfirm";
 import { GiftPublic } from "../lib/gift";
 import { loadUserIdentities, myCardToken } from "../lib/db";
 import { trackOpen, trackClick, metricForHref } from "../lib/stats";
+import { reportAlert, getCoords } from "../lib/alerts";
 
 // Hardcoded so the link is always valid even before useAppSettings loads
 const WA_ACCESSORY_LINK = "https://wa.me/966500816798?text=" + encodeURIComponent("أرغب في طلب اكسسوار لمنصة Marhaba NFC");
@@ -446,7 +447,7 @@ function SOSButton({ contacts, lang }: { contacts: any[]; lang: string }) {
   );
 }
 
-function NotifyFamily({ contacts, name, lang }: { contacts: any[]; name?: string; lang: string }) {
+function NotifyFamily({ contacts, name, lang, identityId }: { contacts: any[]; name?: string; lang: string; identityId?: string }) {
   const [busy, setBusy] = useState<number | null>(null);
   if (!contacts || contacts.length === 0) return null;
 
@@ -454,7 +455,8 @@ function NotifyFamily({ contacts, name, lang }: { contacts: any[]; name?: string
     setBusy(i);
     const phone = String(c.phone || "").replace(/[^0-9]/g, "");
     const who = name || (lang === "ar" ? "حامل هذه البطاقة" : "the holder of this card");
-    const open = (loc?: string) => {
+    const open = (loc?: string, coords?: { lat: number; lng: number }) => {
+      reportAlert("found", identityId, coords);
       const base = lang === "ar"
         ? `السلام عليكم، وجدتُ ${who} ومعه بطاقة مرحبا. أرجو التواصل معي.`
         : `Hello, I found ${who} and they have a Marhaba card. Please contact me.`;
@@ -465,7 +467,7 @@ function NotifyFamily({ contacts, name, lang }: { contacts: any[]; name?: string
     if (!navigator.geolocation) { open(); return; }
     // الموقع اختياري: إن لم يوافق من يمسح البطاقة تُرسل الرسالة بدون موقع
     navigator.geolocation.getCurrentPosition(
-      (pos) => open(`https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`),
+      (pos) => open(`https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`, { lat: pos.coords.latitude, lng: pos.coords.longitude }),
       () => open(),
       { timeout: 8000 }
     );
@@ -500,6 +502,37 @@ function NotifyFamily({ contacts, name, lang }: { contacts: any[]; name?: string
   );
 }
 
+function LostButton({ identityId, lang }: { identityId?: string; lang: string }) {
+  const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
+  const ar = lang === "ar";
+  if (!identityId) return null;
+  const press = async () => {
+    setState("busy");
+    const coords = await getCoords();   // الموقع اختياري
+    reportAlert("lost", identityId, coords);
+    setState("sent");
+  };
+  if (state === "sent") {
+    return (
+      <div style={{ marginTop: 12, padding: 16, borderRadius: 14, textAlign: "center", background: "#16a34a22", border: "1px solid #16a34a55", fontWeight: 700, fontSize: 15 }}>
+        ✅ {ar ? "تم إبلاغ أهلك. ابقَ في مكانك وسيصلون إليك." : "Your family was notified. Stay where you are."}
+      </div>
+    );
+  }
+  return (
+    <button
+      onClick={press}
+      disabled={state === "busy"}
+      style={{
+        width: "100%", marginTop: 12, padding: "18px", borderRadius: 14, border: "none", cursor: state === "busy" ? "wait" : "pointer",
+        background: "#dc2626", color: "#fff", fontWeight: 800, fontSize: 18, fontFamily: "inherit", opacity: state === "busy" ? 0.7 : 1,
+      }}
+    >
+      🆘 {state === "busy" ? (ar ? "جارٍ الإبلاغ..." : "Sending...") : (ar ? "أنا تائه — أبلغ أهلي" : "I'm lost — alert my family")}
+    </button>
+  );
+}
+
 function EmergencyReader({ identity, color }: { identity: any; color: string }) {
   const { lang } = useApp();
   const d = identity?.emergency;
@@ -507,6 +540,11 @@ function EmergencyReader({ identity, color }: { identity: any; color: string }) 
   const vis = d?.visibility || {};
   const displayName = d?.name ? truncateName(d.name) : noData;
   const visibleContacts = d?.emergencyContacts?.filter((c: any) => c.visible !== false) || [];
+
+  // تنبيه تلقائي للأهل عند فتح الصفحة (لا يُرسل إن كان الفاتح هو المالك)
+  useEffect(() => {
+    if (identity?.id) reportAlert("scan", identity.id);
+  }, [identity?.id]);
 
   return (
     <div className="fade-in">
@@ -557,6 +595,8 @@ function EmergencyReader({ identity, color }: { identity: any; color: string }) 
         </div>
       )}
 
+      <LostButton identityId={identity?.id} lang={lang} />
+
       {visibleContacts.length > 0 && (
         <div className="card" style={{ marginTop: 12 }}>
           <div style={{ fontSize: 13, color: "var(--muted-foreground)", marginBottom: 12 }}>
@@ -590,7 +630,7 @@ function EmergencyReader({ identity, color }: { identity: any; color: string }) 
 
       <LocationCard locations={d?.locations} />
 
-      <NotifyFamily contacts={visibleContacts} name={d?.name ? truncateName(d.name) : undefined} lang={lang} />
+      <NotifyFamily contacts={visibleContacts} name={d?.name ? truncateName(d.name) : undefined} lang={lang} identityId={identity?.id} />
 
       {!HIDE_SOS_BUTTON && <SOSButton contacts={visibleContacts} lang={lang} />}
 
