@@ -4,6 +4,7 @@ import marhabaLogo from "../imports/marhaba-logo.png";
 import { ActiveMode, Identity } from "../types";
 import HomeMenu from "./HomeMenu";
 import AlertsBanner from "./AlertsBanner";
+import PushPrompt from "./PushPrompt";
 
 export const modeConfig: Record<ActiveMode, { icon: string; color: string; label: { ar: string; en: string } }> = {
   business: { icon: "💼", color: "var(--business)", label: { ar: "الأعمال", en: "Business" } },
@@ -122,6 +123,7 @@ export default function HomeScreen() {
         </div>
 
         <AlertsBanner />
+        <PushPrompt />
 
         {/* Add identity button */}
         <button
