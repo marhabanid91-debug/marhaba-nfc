@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../context/AppContext";
 import { supabase } from "../lib/supabase";
 import { AlertRow, clearAlerts, loadAlerts, markAllSeen } from "../lib/alerts";
+import { playAlert, unlockAlertSound } from "../lib/alertSound";
 
 /** تنبيهات بطاقة الأمان للأهل: شريط في الرئيسية + قائمة + وصول لحظي والتطبيق مفتوح */
 export default function AlertsBanner() {
@@ -16,6 +17,7 @@ export default function AlertsBanner() {
   useEffect(() => {
     if (!uid) { setAlerts([]); return; }
     let alive = true;
+    unlockAlertSound();
     loadAlerts().then((r) => { if (alive) setAlerts(r); });
     const ch = supabase
       .channel("alerts-" + uid)
@@ -25,7 +27,7 @@ export default function AlertsBanner() {
         (payload: any) => {
           const row = payload.new as AlertRow;
           setAlerts((prev) => (prev.some((a) => a.id === row.id) ? prev : [row, ...prev]));
-          try { navigator.vibrate?.([300, 150, 300]); } catch {}
+          playAlert(row.kind as "scan" | "found" | "lost");
         }
       )
       .subscribe();
