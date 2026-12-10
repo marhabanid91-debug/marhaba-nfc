@@ -4,9 +4,11 @@ import { useAppSettings } from "../hooks/useAppSettings";
 import { useCompany } from "../hooks/useCompany";
 import { initSchema, getSchemaStatus } from "../lib/api";
 import { uploadAvatar } from "../lib/db";
+import { TransferPanel } from "./HomeScreen";
 
 export default function SettingsScreen() {
   const { t, lang, setLang, setScreen, setUser, setAvatarUrl, user, supabaseUser, isAdmin, identities, activeIdentityId, setActiveIdentityId, darkMode, setDarkMode, deleteIdentity: ctxDelete, toggleIdentityActive: ctxToggle } = useApp();
+  const [transferFor, setTransferFor] = useState<string | null>(null);
   const { settings, saving, save, whatsappLink } = useAppSettings();
   const { org } = useCompany();
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -303,6 +305,18 @@ export default function SettingsScreen() {
                     >
                       {identity_.isActive ? t("deactivate") : t("activate")}
                     </button>
+                    {identity_.serialNumber && (
+                      <button
+                        onClick={() => setTransferFor(transferFor === identity_.id ? null : identity_.id)}
+                        style={{
+                          padding: "4px 10px", borderRadius: 8, fontSize: 11,
+                          border: "1px solid var(--border-strong)", background: "transparent",
+                          color: "var(--foreground)", cursor: "pointer", fontFamily: "inherit",
+                        }}
+                      >
+                        🎁 {lang === "ar" ? "تسليم" : "Hand over"}
+                      </button>
+                    )}
                     {identities.length > 1 && (
                       <button
                         onClick={() => deleteIdentity(identity_.id)}
@@ -319,6 +333,11 @@ export default function SettingsScreen() {
                     )}
                   </div>
                 </div>
+                {transferFor === identity_.id && (
+                  <div style={{ paddingBottom: 12, display: "grid", gap: 8 }}>
+                    <TransferPanel identityId={identity_.id} isAr={lang === "ar"} />
+                  </div>
+                )}
               </div>
             );
           })}
