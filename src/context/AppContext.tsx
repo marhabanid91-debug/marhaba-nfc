@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import {
   loadUserIdentities, createIdentity, updateIdentityMode as dbUpdateMode,
   updateIdentityActive, deleteIdentityFromDB, loadProfile, upsertProfile,
-  activateCard, serialForToken, isTokenCard, SerialRecord, loadPublicIdentityBySerial, lookupSerial,
+  activateCard, claimIdentity, serialForToken, isTokenCard, SerialRecord, loadPublicIdentityBySerial, lookupSerial,
 } from "../lib/db";
 import { getGiftBySerial, claimGift } from "../lib/gift";
 
@@ -79,7 +79,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return s ? { serial_number: s, status: "available", identity_id: null } : null;
   });
   const [authMode, setAuthMode] = useState<"login" | "register">(
-    localStorage.getItem("pending_serial") || localStorage.getItem("pending_gift") ? "register" : "login"
+    localStorage.getItem("pending_serial") || localStorage.getItem("pending_claim_code") || localStorage.getItem("pending_gift") ? "register" : "login"
   );
   // الرقم المتوقع عند مسح بطاقة غير مفعّلة (يجب على الزائر إدخاله قبل أي تسجيل)
   const [gateSerial, setGateSerial] = useState<string | null>(null);
@@ -319,6 +319,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
               } catch { /* ignore */ }
               localStorage.removeItem("pending_serial");
               localStorage.removeItem("pending_code");
+            }
+            // استلام هوية سلّمها وكيل (بنفس رمز التفعيل)
+            const claimCode = localStorage.getItem("pending_claim_code");
+            if (claimCode) {
+              try {
+                const got = await claimIdentity(localStorage.getItem("pending_claim_serial"), claimCode);
+                if (got) {
+                  const reloaded = await loadUserIdentities(su.id);
+                  setIdentities(reloaded);
+                  const mine = reloaded.find((x) => x.serialNumber === got);
+                  if (mine) setActiveIdentityId(mine.id);
+                }
+              } catch { /* ignore */ }
+              localStorage.removeItem("pending_claim_serial");
+              localStorage.removeItem("pending_claim_code");
             }
             setPendingSerial(null);
           } catch {
