@@ -402,6 +402,32 @@ export async function verifyActivation(serial: string | null, code: string): Pro
   return error || !data ? null : (data as string);
 }
 
+/** هل الرمز يخص هوية جهّزها وكيل للتسليم؟ يعيد الرقم التسلسلي أو null. */
+export async function checkClaimable(serial: string | null, code: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc("check_claimable", { p_serial: serial ?? "", p_code: normalizeCode(code) });
+  return error || !data ? null : (data as string);
+}
+
+/** استلام هوية مجهّزة للتسليم: تنتقل كاملة إلى حساب المستخدم الحالي. */
+export async function claimIdentity(serial: string | null, code: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc("claim_identity", { p_serial: serial ?? "", p_code: normalizeCode(code) });
+  return error || !data ? null : (data as string);
+}
+
+/** المالك يجهّز الهوية للتسليم (أو يلغي). */
+export async function setTransferReady(identityId: string, ready: boolean): Promise<boolean> {
+  const { data, error } = await supabase.rpc("set_transfer_ready", { p_identity_id: identityId, p_ready: ready });
+  return !error && data === true;
+}
+
+/** حالة التسليم للهوية. */
+export async function getTransferState(identityId: string): Promise<{ ready: boolean; at: string | null }> {
+  const { data } = await supabase.from("identities").select("transfer_ready, transfer_ready_at").eq("id", identityId).maybeSingle();
+  const d = data as any;
+  const fresh = d?.transfer_ready && d.transfer_ready_at && Date.now() - new Date(d.transfer_ready_at).getTime() < 30 * 864e5;
+  return { ready: !!fresh, at: d?.transfer_ready_at ?? null };
+}
+
 /** تفعيل البطاقة وربطها بهوية المستخدم (يتحقق الخادم من الرمز ومن ملكية الهوية). */
 export async function activateCard(serial: string, code: string, identityId: string): Promise<boolean> {
   const { data, error } = await supabase.rpc("activate_card", {
