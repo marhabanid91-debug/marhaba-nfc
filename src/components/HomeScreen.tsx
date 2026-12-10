@@ -76,7 +76,7 @@ function LostPanelButton({ identityId, isAr }: { identityId: string; isAr: boole
 
 /** بطاقة هوية: الضغط يفتح لوحة الاستخدام (الوضع النشط، QR، المعاينة، الإحصائيات، أنا تائه). التعديل في صفحة الأقسام */
 /** تسليم الهوية لعميل: تبقى عندك حتى يستلمها بنفس رمز التفعيل */
-function TransferPanel({ identityId, isAr }: { identityId: string; isAr: boolean }) {
+export function TransferPanel({ identityId, isAr }: { identityId: string; isAr: boolean }) {
   const [ready, setReady] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
