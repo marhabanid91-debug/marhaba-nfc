@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../context/AppContext";
 import marhabaLogo from "../imports/marhaba-logo.png";
 import { ActiveMode, Identity } from "../types";
@@ -7,7 +7,7 @@ import AlertsBanner from "./AlertsBanner";
 import PushPrompt from "./PushPrompt";
 import ShareModal from "./ShareModal";
 import StatsBox from "./StatsBox";
-import { renameIdentity } from "../lib/db";
+import { renameIdentity, setTransferReady, getTransferState } from "../lib/db";
 import { getCoords, reportAlert } from "../lib/alerts";
 
 export const modeConfig: Record<ActiveMode, { icon: string; color: string; label: { ar: string; en: string } }> = {
@@ -75,6 +75,44 @@ function LostPanelButton({ identityId, isAr }: { identityId: string; isAr: boole
 }
 
 /** بطاقة هوية: الضغط يفتح لوحة الاستخدام (الوضع النشط، QR، المعاينة، الإحصائيات، أنا تائه). التعديل في صفحة الأقسام */
+/** تسليم الهوية لعميل: تبقى عندك حتى يستلمها بنفس رمز التفعيل */
+function TransferPanel({ identityId, isAr }: { identityId: string; isAr: boolean }) {
+  const [ready, setReady] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { getTransferState(identityId).then((r) => setReady(r.ready)).catch(() => {}); }, [identityId]);
+  const toggle = async (v: boolean) => {
+    setBusy(true); setMsg("");
+    const ok = await setTransferReady(identityId, v);
+    setBusy(false); setConfirm(false);
+    if (ok) setReady(v); else setMsg(isAr ? "تعذّر التنفيذ (تأكدي أن البطاقة مفعّلة)" : "Failed");
+  };
+  if (ready) return (
+    <div style={{ padding: 12, borderRadius: 12, border: "1px solid rgba(34,197,94,0.5)", background: "rgba(34,197,94,0.08)", fontSize: 13, lineHeight: 1.7 }}>
+      ✅ {isAr
+        ? "جاهزة للتسليم (صالحة 30 يوماً). يسجّل العميل حساباً، ثم «إضافة هوية» ويكتب رمز التفعيل نفسه، فتنتقل إليه كاملة وتختفي من حسابك."
+        : "Ready to hand over (valid 30 days). The customer registers, taps Add identity and enters the same activation code."}
+      <button disabled={busy} onClick={() => toggle(false)} style={{ ...panelBtn, marginTop: 8 }}>{isAr ? "إلغاء التسليم" : "Cancel handover"}</button>
+    </div>
+  );
+  if (confirm) return (
+    <div style={{ padding: 12, borderRadius: 12, border: "1px solid var(--border-strong)", fontSize: 13, lineHeight: 1.7 }}>
+      {isAr ? "بعد استلام العميل للهوية ستفقدين الوصول إليها نهائياً. متابعة؟" : "After the customer claims it you lose access. Continue?"}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
+        <button disabled={busy} onClick={() => toggle(true)} style={{ ...panelBtn, color: "var(--primary)", fontWeight: 700 }}>{isAr ? "نعم، جهّزيها" : "Yes"}</button>
+        <button onClick={() => setConfirm(false)} style={panelBtn}>{isAr ? "إلغاء" : "Cancel"}</button>
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <button onClick={() => setConfirm(true)} style={panelBtn}>🎁 {isAr ? "تسليم الهوية لعميل" : "Hand over to a customer"}</button>
+      {msg && <p style={{ color: "rgba(239,68,68,0.9)", fontSize: 12, margin: 0 }}>⚠ {msg}</p>}
+    </>
+  );
+}
+
 function IdentityCard({
   identity, open, onToggle,
 }: { identity: Identity; open: boolean; onToggle: () => void }) {
@@ -258,6 +296,8 @@ function IdentityCard({
           {identity.activeMode !== "emergency" && (
             <StatsBox kind={identity.activeMode === "events" ? "events" : "business"} target={identity.id} />
           )}
+
+          {linked && <TransferPanel identityId={identity.id} isAr={isAr} />}
 
           <button onClick={goEdit} style={{ ...panelBtn, fontWeight: 700, color: "var(--primary)", border: "1px solid var(--primary)" }}>
             ✏️ {isAr ? "تعديل البيانات" : "Edit data"}
