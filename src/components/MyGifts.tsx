@@ -3,7 +3,7 @@ import StatsBox from "./StatsBox";
 import { copyText, shareLink } from "../lib/share";
 import { loadStats } from "../lib/stats";
 import { COUNTRIES, splitPhone, joinPhone } from "../lib/countries";
-import { cleanWa, claimGift, loadMyGifts, setGiftLink, setGiftPromo, toEmbed, isTikTokUnsupported, giftItems, cleanPromo, GiftItem, GiftOffer, MyGift } from "../lib/gift";
+import { cleanWa, claimGift, loadMyGifts, setGiftLink, setGiftPromo, setGiftTransferReady, getGiftTransferState, toEmbed, isTikTokUnsupported, giftItems, cleanPromo, GiftItem, GiftOffer, MyGift } from "../lib/gift";
 
 // قسم «أعمال وهدايا» داخل حساب المُهدي: تفعيل بطاقة هدية وتبديل رابطها
 export default function MyGifts({ hideTitle = false, onCount }: { hideTitle?: boolean; onCount?: (n: number) => void } = {}) {
@@ -85,6 +85,43 @@ const quickBtn: React.CSSProperties = {
   fontSize: 12.5, fontWeight: 600, background: "var(--card-elevated)",
   border: "1px solid var(--border-strong)", color: "var(--foreground)",
 };
+
+function GiftTransfer({ serial }: { serial: string }) {
+  const [ready, setReady] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => { getGiftTransferState(serial).then(setReady).catch(() => {}); }, [serial]);
+  const toggle = async (v: boolean) => {
+    setBusy(true); setErr("");
+    const ok = await setGiftTransferReady(serial, v);
+    setBusy(false); setConfirm(false);
+    if (ok) setReady(v); else setErr("تعذّر التنفيذ");
+  };
+  const box: React.CSSProperties = { margin: "0 14px 12px", padding: 12, borderRadius: 12, fontSize: 13, lineHeight: 1.7, border: "1px solid var(--border-strong)" };
+  const btn: React.CSSProperties = { width: "100%", padding: 11, borderRadius: 12, cursor: "pointer", fontFamily: "inherit", fontSize: 13, border: "1px solid var(--border-strong)", background: "var(--card)", color: "var(--foreground)" };
+  if (ready) return (
+    <div style={{ ...box, border: "1px solid rgba(34,197,94,0.5)", background: "rgba(34,197,94,0.08)" }}>
+      ✅ جاهزة للتسليم (صالحة 30 يوماً). يسجّل العميل حساباً ثم يضيف الرمز نفسه من «إضافة»، فتنتقل إليه وتختفي من حسابك.
+      <button disabled={busy} onClick={() => toggle(false)} style={{ ...btn, marginTop: 8 }}>إلغاء التسليم</button>
+    </div>
+  );
+  if (confirm) return (
+    <div style={box}>
+      بعد استلام العميل للهدية ستفقدين الوصول إليها نهائياً. متابعة؟
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
+        <button disabled={busy} onClick={() => toggle(true)} style={{ ...btn, fontWeight: 700 }}>نعم، جهّزيها</button>
+        <button onClick={() => setConfirm(false)} style={btn}>إلغاء</button>
+      </div>
+    </div>
+  );
+  return (
+    <div style={{ padding: "0 14px 12px" }}>
+      <button type="button" onClick={() => setConfirm(true)} style={btn}>🎁 تسليم الهدية لعميل</button>
+      {err && <p style={{ color: "rgba(239,68,68,0.9)", fontSize: 12, margin: "6px 0 0" }}>⚠ {err}</p>}
+    </div>
+  );
+}
 
 function GiftRow({
   g, onSaved, inputStyle,
@@ -247,6 +284,7 @@ function GiftRow({
       <div style={{ padding: "0 14px 12px" }}>
         <button type="button" onClick={shareStats} style={{ ...quickBtn, width: "100%" }}>📊 مشاركة الإحصائيات</button>
       </div>
+      <GiftTransfer serial={g.serial} />
       {linkMsg && <p style={{ fontSize: 12.5, color: "#22c55e", margin: 0, padding: "0 14px 10px" }}>{linkMsg}</p>}
       {!open && msg && <p style={{ fontSize: 12.5, color: "#22c55e", margin: 0, padding: "0 14px 10px" }}>{msg}</p>}
 
