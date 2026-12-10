@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../context/AppContext";
 import { supabase } from "../lib/supabase";
-import { verifyActivation, createIdentity, activateCard, deleteIdentityFromDB } from "../lib/db";
+import { verifyActivation, checkClaimable, claimIdentity, createIdentity, activateCard, deleteIdentityFromDB } from "../lib/db";
 import marhabaLogo from "../imports/marhaba-logo.png";
 
 /**
@@ -31,6 +31,22 @@ export default function SerialGateScreen() {
     try {
       const serial = await verifyActivation(gateSerial, typed);
       if (!serial) {
+        // هوية جهّزها وكيل للتسليم؟ (نفس رمز التفعيل)
+        const claimable = await checkClaimable(gateSerial, typed);
+        if (claimable) {
+          const { data: { session: s2 } } = await supabase.auth.getSession();
+          if (s2?.user || supabaseUser) {
+            const got = await claimIdentity(gateSerial, typed);
+            if (got) { goHomeFresh(); return; }
+          } else {
+            localStorage.setItem("pending_claim_serial", claimable);
+            localStorage.setItem("pending_claim_code", typed);
+            setGateSerial(null);
+            setAuthMode("register");
+            setScreen("auth");
+            return;
+          }
+        }
         setError(isAr ? "رمز التفعيل غير صحيح، أو البطاقة مفعّلة، أو تجاوزتَ عدد المحاولات (أعيدي المحاولة بعد قليل)" : "Invalid activation code, card already activated, or too many attempts");
         return;
       }
