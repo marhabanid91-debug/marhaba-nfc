@@ -213,3 +213,14 @@ export async function loadMyGifts(): Promise<MyGift[]> {
     return [];
   }
 }
+
+/** تجهيز بطاقة هدية للتسليم لعميل (أو إلغاء ذلك). */
+export async function setGiftTransferReady(serial: string, ready: boolean): Promise<boolean> {
+  const { data, error } = await supabase.rpc("set_gift_transfer_ready", { p_serial: serial, p_ready: ready });
+  return !error && data === true;
+}
+
+export async function getGiftTransferState(serial: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("gift_transfer_state", { p_serial: serial });
+  return !error && data === true;
+}
