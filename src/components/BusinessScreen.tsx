@@ -1,8 +1,9 @@
 import StatsBox from "./StatsBox";
+import { useDraftState, clearDraft } from "../lib/draft";
 import FlowHeader, { useFlow } from "./FlowHeader";
 import CountryPhoneInput from "./CountryPhoneInput";
 import VaultEditor from "./VaultEditor";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { SocialIcon } from "./SocialIcon";
 import { SocialLinks, LocationItem } from "../types";
@@ -41,8 +42,10 @@ export default function BusinessScreen() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string>(data?.photo || "");
+  useEffect(() => { if (form.photo && !photoPreview) setPhotoPreview(form.photo); }, []);
 
-  const [form, setForm] = useState({
+  const dk = `${identity?.id || "x"}:business`;
+  const [form, setForm] = useDraftState(`${dk}:form`, {
     name: data?.name || "",
     photo: data?.photo || "",
     jobTitle: data?.jobTitle || "",
@@ -54,8 +57,8 @@ export default function BusinessScreen() {
     website: data?.website || "",
     location: data?.location || "",
   });
-  const [socialLinks, setSocialLinks] = useState<SocialLinks>(data?.socialLinks || {});
-  const [locations, setLocations] = useState<LocationItem[]>(data?.locations || []);
+  const [socialLinks, setSocialLinks] = useDraftState<SocialLinks>(`${dk}:social`, data?.socialLinks || {});
+  const [locations, setLocations] = useDraftState<LocationItem[]>(`${dk}:loc`, data?.locations || []);
   const [saved, setSaved] = useState(false);
   const [uploadError, setUploadError] = useState("");
 
@@ -102,6 +105,7 @@ export default function BusinessScreen() {
       saveBusinessData(identity.id, updatedBusiness).catch(() => {});
     }
     setSocialLinks(normLinks);
+    ["form", "social", "loc"].forEach((k) => clearDraft(`${dk}:${k}`));
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
