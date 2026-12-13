@@ -39,7 +39,7 @@ export default function PrivacyPolicyScreen() {
             fontSize: 12, color: "var(--muted-foreground)",
             marginBottom: 24, display: "flex", alignItems: "center", gap: 6,
           }}>
-            📅 {isAr ? "آخر تحديث: 24 أغسطس 2026" : "Last updated: August 24, 2026"}
+            📅 {isAr ? "آخر تحديث: 13 ديسمبر 2026" : "Last updated: December 13, 2026"}
           </div>
 
           {isAr ? <ContentAr /> : <ContentEn />}
@@ -52,39 +52,40 @@ export default function PrivacyPolicyScreen() {
 function ContentAr() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <Intro text="نلتزم في منصة «مرحباً - Marhaba» بحماية خصوصيتك وسرية بياناتك عبر إكسسواراتنا الذكية." />
+      <Intro text="مرحباً NFC مشروع قيد التأسيس. نوضّح هنا بإيجاز ما نجمعه من بيانات ولماذا، ومن يمكنه رؤيتها، وكيف تتحكم بها." />
 
       <Section num="1" title="البيانات التي نجمعها">
-        <p>نعتمد مبدأ الحد الأدنى من البيانات حسب فئتك:</p>
+        <p>نجمع الحدّ الأدنى اللازم لعمل بطاقتك:</p>
         <ul>
-          <li><strong>الأطفال وذوو الاحتياجات الخاصة:</strong> الاسم، أرقام الطوارئ، وملاحظات طبية مختصرة (فصيلة الدم/الحساسية) للسلامة فقط، بدون تقارير حساسة.</li>
-          <li><strong>المهنيون ورواد الأعمال:</strong> الاسم، المسمى، أرقام التواصل، والبريد وروابط التواصل.</li>
-          <li><strong>الفعاليات:</strong> اسم الفعالية والمسمى التنظيمي للبطاقات المؤقتة.</li>
+          <li><strong>الحساب:</strong> الاسم والبريد الإلكتروني ورقم الجوال.</li>
+          <li><strong>بيانات البطاقة التي تدخلها بنفسك:</strong> مثل المسمى وروابط التواصل وأرقام الطوارئ والصور الاختيارية.</li>
+          <li><strong>بيانات تقنية محدودة:</strong> معرّف عشوائي للجهاز لإحصاءات الاستخدام المجهولة، ومحاولات التفعيل لحماية البطاقات من التخمين، وموقع الجهاز فقط عند إرسال بلاغ «أنا تائه».</li>
         </ul>
+        <p>لا نطلب حالياً أي بيانات صحية. ننصحك بعدم كتابة معلومات صحية في الحقول النصية الحرة.</p>
       </Section>
 
-      <Section num="2" title="التحكم والتبديل بين الأوضاع">
-        <p>يمكنك تبديل وضعك النشط في أي وقت بين (الطوارئ، المهني، أو الفعاليات) بضغطة زر.</p>
-        <p>تملك الصلاحية الكاملة لإخفاء أو إظهار أي حقل عبر أزرار التحكم الفورية (Toggles).</p>
+      <Section num="2" title="من يرى بياناتك؟">
+        <p>من يمسح بطاقتك يرى فقط الحقول التي أظهرتها حسب الوضع النشط (الطوارئ، المهني، الفعاليات).</p>
+        <p>تملك إخفاء أو إظهار أي حقل وتبديل الوضع في أي وقت.</p>
+        <p>لا نبيع بياناتك. ولا نشاركها مع أي طرف إلا مزوّدي الاستضافة اللازمين لتشغيل الخدمة.</p>
       </Section>
 
-      <Section num="3" title="أمن وحماية البيانات">
-        <p>نطبق أعلى معايير الحماية البرمجية والتشفير لقاعدة البيانات.</p>
-        <p>لا نقوم إطلاقًا ببيع أو مشاركة بياناتك أو بيانات أطفالك مع أي طرف ثالث.</p>
+      <Section num="3" title="الاستضافة والأمان">
+        <p>تُحفظ البيانات لدى مزوّدي خدمة سحابية (Supabase في طوكيو، اليابان، وCloudflare لتشغيل الموقع)، وتُنقل عبر اتصال مشفّر. نطبّق ضوابط وصول معقولة، ولا يوجد نظام آمن بشكل مطلق.</p>
       </Section>
 
-      <Section num="4" title="حماية الفئات الخاصة">
-        <p>تقع مسؤولية إدارة بيانات الأطفال وذوي الاحتياجات الخاصة حصريًا على ولي الأمر أو الوصي القانوني.</p>
-        <p>بيانات الطوارئ الخاصة بهم مخفية افتراضيًا ولا تظهر إلا للطوارئ حسب إعدادات ولي الأمر، كما يمكنه أيضًا عدم تفعيل الوضع النشط إلا في حالات الطوارئ.</p>
+      <Section num="4" title="الأطفال والفئات الخاصة">
+        <p>تقع مسؤولية إدارة بيانات الأطفال وذوي الاحتياجات الخاصة على ولي الأمر أو الوصي القانوني، وله التحكم الكامل في ما يظهر منها.</p>
       </Section>
 
-      <Section num="5" title="إخلاء المسؤولية القانونية">
-        <p>المنصة وسيط تقني لعرض بياناتك؛ ولا تتحمل أي مسؤولية عن خطأ الإدخال، أو تأخر الاستجابة، أو العناية الطبية البديلة.</p>
-        <p>في حال فقدان البطاقة، يتحمل المستخدم مسؤولية تعطيلها فورًا عبر الحساب، والمنصة غير مسؤولة عن الاستخدام السابق للتعطيل.</p>
+      <Section num="5" title="حقوقك والحذف">
+        <p>يمكنك تعديل بياناتك أو إخفاءها في أي وقت، أو طلب «حذف الحساب نهائياً» لمسحها من خوادمنا.</p>
+        <p>لأي طلب يخص بياناتك تواصل معنا وسنرد خلال 30 يوماً.</p>
       </Section>
 
-      <Section num="6" title="إدارة الحساب والحذف النهائي">
-        <p>يمكنك تعديل أو إخفاء بياناتك في أي وقت، أو طلب «حذف الحساب نهائيًا» لمسح كافة بياناتك من خوادمنا بشكل دائم.</p>
+      <Section num="6" title="إخلاء المسؤولية">
+        <p>المنصة وسيط تقني لعرض بياناتك؛ ولا تتحمل مسؤولية أخطاء الإدخال أو تأخر الاستجابة أو العناية الطبية البديلة.</p>
+        <p>في حال فقدان البطاقة، يتحمل المستخدم مسؤولية تعطيلها فوراً عبر حسابه.</p>
       </Section>
 
       <Section num="7" title="الإكسسوارات">
@@ -97,7 +98,7 @@ function ContentAr() {
       }}>
         <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>📬 تواصل معنا</div>
         <div style={{ fontSize: 13, color: "var(--muted-foreground)", lineHeight: 1.8, marginBottom: 12 }}>
-          البريد الإلكتروني: support@marhaba.com
+          البريد الإلكتروني: info@marhabanid.com
         </div>
         <a
           href={"https://wa.me/966500816798?text=" + encodeURIComponent("مرحباً، أتواصل معكم بخصوص منصة Marhaba NFC")}
@@ -121,39 +122,40 @@ function ContentAr() {
 function ContentEn() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <Intro text='At "Marhaba" platform, we are committed to protecting your privacy and the confidentiality of your data through our smart accessories.' />
+      <Intro text="Marhaba NFC is a project under establishment. Here is a brief explanation of what data we collect and why, who can see it, and how you control it." />
 
       <Section num="1" title="Data We Collect">
-        <p>We follow a minimum data principle based on your category:</p>
+        <p>We collect the minimum needed for your card to work:</p>
         <ul>
-          <li><strong>Children & Special Needs:</strong> Name, emergency numbers, brief medical notes (blood type/allergies) for safety only.</li>
-          <li><strong>Professionals & Entrepreneurs:</strong> Name, title, contact numbers, email, and social links.</li>
-          <li><strong>Events:</strong> Event name and organizational title for temporary cards.</li>
+          <li><strong>Account:</strong> name, email and phone number.</li>
+          <li><strong>Card data you enter yourself:</strong> such as title, contact links, emergency numbers and optional photos.</li>
+          <li><strong>Limited technical data:</strong> a random device ID for anonymous usage statistics, activation attempts to protect cards from guessing, and device location only when a "I'm lost" alert is sent.</li>
         </ul>
+        <p>We do not currently request any health data. Please avoid writing health information in free-text fields.</p>
       </Section>
 
-      <Section num="2" title="Control & Mode Switching">
-        <p>You can switch your active mode at any time between (Emergency, Professional, or Events) with one tap.</p>
-        <p>You have full authority to hide or show any field using instant toggle controls.</p>
+      <Section num="2" title="Who Sees Your Data">
+        <p>Whoever scans your card sees only the fields you made visible for the active mode (Emergency, Professional, Events).</p>
+        <p>You can hide or show any field and switch modes at any time.</p>
+        <p>We do not sell your data, and share it with no one except the hosting providers needed to run the service.</p>
       </Section>
 
-      <Section num="3" title="Security & Data Protection">
-        <p>We apply the highest standards of software protection and database encryption.</p>
-        <p>We never sell or share your data or your children's data with any third party.</p>
+      <Section num="3" title="Hosting & Security">
+        <p>Data is stored with cloud providers (Supabase in Tokyo, Japan, and Cloudflare to serve the site) and transmitted over encrypted connections. We apply reasonable access controls; no system is absolutely secure.</p>
       </Section>
 
-      <Section num="4" title="Protection of Special Categories">
-        <p>Management of children's and special needs individuals' data is exclusively the responsibility of the parent or legal guardian.</p>
-        <p>Their emergency data is hidden by default and only appears for emergencies according to guardian settings.</p>
+      <Section num="4" title="Children & Special Categories">
+        <p>Managing data of children and people with special needs is the responsibility of the parent or legal guardian, who has full control over what is shown.</p>
       </Section>
 
-      <Section num="5" title="Legal Disclaimer">
+      <Section num="5" title="Your Rights & Deletion">
+        <p>You can edit or hide your data at any time, or request "permanent account deletion" to erase it from our servers.</p>
+        <p>For any request about your data, contact us and we will reply within 30 days.</p>
+      </Section>
+
+      <Section num="6" title="Disclaimer">
         <p>The platform is a technical intermediary for displaying your data; it bears no responsibility for input errors, response delays, or alternative medical care.</p>
-        <p>If the card is lost, the user is responsible for immediately deactivating it through the account.</p>
-      </Section>
-
-      <Section num="6" title="Account Management & Final Deletion">
-        <p>You can edit or hide your data at any time, or request "permanent account deletion" to erase all your data from our servers permanently.</p>
+        <p>If the card is lost, the user is responsible for deactivating it immediately through the account.</p>
       </Section>
 
       <Section num="7" title="Accessories">
@@ -166,7 +168,7 @@ function ContentEn() {
       }}>
         <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>📬 Contact Us</div>
         <div style={{ fontSize: 13, color: "var(--muted-foreground)", lineHeight: 1.8, marginBottom: 12 }}>
-          Email: support@marhaba.com
+          Email: info@marhabanid.com
         </div>
         <a
           href={"https://wa.me/966500816798?text=" + encodeURIComponent("Hello, I'm contacting you regarding Marhaba NFC platform")}
