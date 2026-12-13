@@ -2,7 +2,6 @@ import { useState, useRef } from "react";
 import { useApp } from "../context/AppContext";
 import { useAppSettings } from "../hooks/useAppSettings";
 import { useCompany } from "../hooks/useCompany";
-import { initSchema, getSchemaStatus } from "../lib/api";
 import { uploadAvatar } from "../lib/db";
 import { TransferPanel } from "./HomeScreen";
 
@@ -21,8 +20,6 @@ export default function SettingsScreen() {
   const [editStoreLinks, setEditStoreLinks] = useState<import("../lib/api").StoreLink[]>([]);
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [settingsError, setSettingsError] = useState("");
-  const [dbInitState, setDbInitState] = useState<"idle" | "running" | "done" | "error">("idle");
-  const [dbStatus, setDbStatus] = useState<Record<string, boolean> | null>(null);
 
   // Change password state
   const [showChangePw, setShowChangePw] = useState(false);
@@ -421,75 +418,7 @@ export default function SettingsScreen() {
         </div>
 
         {/* Admin sections — visible ONLY to the platform owner (is_admin = true in profiles) */}
-        {isAdmin && <>{/* Admin: Database Init */}
-        <SectionHeader label={lang === "ar" ? "قاعدة البيانات (مدير)" : "Database (Admin)"} />
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div style={{ padding: "4px 0" }}>
-            <p style={{ fontSize: 12, color: "var(--muted-foreground)", margin: "0 0 12px" }}>
-              {lang === "ar"
-                ? "تهيئة جداول Supabase الـ10 (آمن للتشغيل مرات متعددة)"
-                : "Initialize all 10 Supabase tables (safe to run multiple times)"}
-            </p>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button
-                disabled={dbInitState === "running"}
-                onClick={async () => {
-                  setDbInitState("running");
-                  try {
-                    await initSchema();
-                    const status = await getSchemaStatus();
-                    setDbStatus(status.tables);
-                    setDbInitState("done");
-                  } catch {
-                    setDbInitState("error");
-                  }
-                }}
-                style={{
-                  flex: 1, padding: "10px", borderRadius: 10,
-                  background: dbInitState === "done" ? "rgba(34,197,94,0.15)" : "rgba(184,150,46,0.12)",
-                  border: `1px solid ${dbInitState === "done" ? "#22c55e" : "rgba(184,150,46,0.4)"}`,
-                  color: dbInitState === "done" ? "#22c55e" : "var(--primary, #c9a84c)",
-                  fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
-                  opacity: dbInitState === "running" ? 0.6 : 1,
-                }}
-              >
-                {dbInitState === "running" ? (lang === "ar" ? "جارٍ..." : "Running...") :
-                 dbInitState === "done" ? (lang === "ar" ? "✓ تم" : "✓ Done") :
-                 dbInitState === "error" ? (lang === "ar" ? "خطأ — أعد المحاولة" : "Error — Retry") :
-                 (lang === "ar" ? "تهيئة الجداول" : "Initialize Tables")}
-              </button>
-              {dbStatus && (
-                <button
-                  onClick={async () => {
-                    const status = await getSchemaStatus();
-                    setDbStatus(status.tables);
-                  }}
-                  style={{
-                    padding: "10px 14px", borderRadius: 10,
-                    background: "transparent", border: "1px solid var(--border-strong)",
-                    color: "var(--muted-foreground)", fontSize: 13,
-                    cursor: "pointer", fontFamily: "inherit",
-                  }}
-                >
-                  ↻
-                </button>
-              )}
-            </div>
-            {dbStatus && (
-              <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 4 }}>
-                {Object.entries(dbStatus).map(([name, exists]) => (
-                  <div key={name} style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-                    <span style={{ color: "var(--muted-foreground)", fontFamily: "monospace" }}>{name}</span>
-                    <span style={{ color: exists ? "#22c55e" : "var(--emergency)", fontWeight: 600 }}>
-                      {exists ? "✓" : "✗"}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
+        {isAdmin && <>
         {/* Admin: App Settings Editor */}
         <SectionHeader label={lang === "ar" ? "إعدادات التطبيق (مدير)" : "App Settings (Admin)"} />
         <div className="card" style={{ marginBottom: 16 }}>
