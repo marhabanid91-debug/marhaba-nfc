@@ -1,6 +1,7 @@
 import StatsBox from "./StatsBox";
+import { useDraftState, clearDraft } from "../lib/draft";
 import FlowHeader, { useFlow } from "./FlowHeader";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { EventStatus, SocialLinks, LocationItem } from "../types";
 import { LocationFields, cleanLocations } from "./LocationFields";
@@ -38,9 +39,11 @@ export default function EventsScreen() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string>(data?.photo || "");
+  useEffect(() => { if (form.photo && !photoPreview) setPhotoPreview(form.photo); }, []);
   const [uploadError, setUploadError] = useState("");
 
-  const [form, setForm] = useState({
+  const dk = `${identity?.id || "x"}:events`;
+  const [form, setForm] = useDraftState(`${dk}:form`, {
     name: data?.name || "",
     photo: data?.photo || "",
     bio: data?.bio || "",
@@ -49,10 +52,10 @@ export default function EventsScreen() {
     status: data?.status || ("" as EventStatus),
     ticketLink: data?.ticketLink || "",
   });
-  const [socialLinks, setSocialLinks] = useState<SocialLinks>(data?.socialLinks || {});
-  const [locations, setLocations] = useState<LocationItem[]>(data?.locations || []);
+  const [socialLinks, setSocialLinks] = useDraftState<SocialLinks>(`${dk}:social`, data?.socialLinks || {});
+  const [locations, setLocations] = useDraftState<LocationItem[]>(`${dk}:loc`, data?.locations || []);
   const [saved, setSaved] = useState(false);
-  const [offers, setOffers] = useState<{ title: string; how?: string }[]>(data?.socialLinks?.promo?.offers || []);
+  const [offers, setOffers] = useDraftState<{ title: string; how?: string }[]>(`${dk}:offers`, data?.socialLinks?.promo?.offers || []);
   const setOffer = (i: number, patch: Partial<{ title: string; how: string }>) =>
     setOffers((prev) => prev.map((o, k) => (k === i ? { ...o, ...patch } : o)));
 
@@ -106,6 +109,7 @@ export default function EventsScreen() {
       saveEventsData(identity.id, updatedEvents).catch(() => {});
     }
     setSocialLinks(normLinks);
+    ["form", "social", "loc", "offers"].forEach((k) => clearDraft(`${dk}:${k}`));
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
