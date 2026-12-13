@@ -1,7 +1,8 @@
 import CountryPhoneInput from "./CountryPhoneInput";
+import { useDraftState, clearDraft } from "../lib/draft";
 import FlowHeader, { useFlow } from "./FlowHeader";
 import VaultEditor from "./VaultEditor";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { EmergencyContact, EmergencyVisibility, LocationItem } from "../types";
 import { LocationFields, cleanLocations } from "./LocationFields";
@@ -16,7 +17,8 @@ export default function EmergencyScreen() {
   const identity = identities.find((i) => i.id === activeIdentityId) || identities[0];
   const data = identity?.emergency;
 
-  const [form, setForm] = useState({
+  const dk = `${identity?.id || "x"}:emergency`;
+  const [form, setForm] = useDraftState(`${dk}:form`, {
     name: data?.name || "",
     photo: data?.photo || "",
     birthDate: data?.birthDate || "",
@@ -26,17 +28,19 @@ export default function EmergencyScreen() {
     medications: data?.medications || "",
     firstAidInstructions: data?.firstAidInstructions || "",
   });
-  const [visibility, setVisibility] = useState<EmergencyVisibility>(
+  const [visibility, setVisibility] = useDraftState<EmergencyVisibility>(
+    `${dk}:vis`,
     data?.visibility || {
       birthDate: true, bloodType: true, conditions: true,
       allergies: true, medications: true, firstAidInstructions: true,
     }
   );
-  const [contacts, setContacts] = useState<EmergencyContact[]>(
+  const [contacts, setContacts] = useDraftState<EmergencyContact[]>(
+    `${dk}:contacts`,
     (data?.emergencyContacts || []).map((c) => ({ ...c, visible: c.visible ?? true }))
   );
-  const [locations, setLocations] = useState<LocationItem[]>(data?.locations || []);
-  const [notes, setNotes] = useState<ContactNotes>(normalizeNotes(data?.contactNotes));
+  const [locations, setLocations] = useDraftState<LocationItem[]>(`${dk}:loc`, data?.locations || []);
+  const [notes, setNotes] = useDraftState<ContactNotes>(`${dk}:notes`, normalizeNotes(data?.contactNotes));
   const togglePreset = (k: string) =>
     setNotes((n) => ({ ...n, presets: n.presets.includes(k) ? n.presets.filter((x) => x !== k) : [...n.presets, k] }));
   const [saved, setSaved] = useState(false);
@@ -44,6 +48,7 @@ export default function EmergencyScreen() {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string>(data?.photo || "");
+  useEffect(() => { if (form.photo && !photoPreview) setPhotoPreview(form.photo); }, []);
   const [uploadError, setUploadError] = useState("");
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -82,6 +87,7 @@ export default function EmergencyScreen() {
     if (identity?.id && supabaseUser) {
       saveEmergencyData(identity.id, updatedEmergency).catch(() => {});
     }
+    ["form", "vis", "contacts", "loc", "notes"].forEach((k) => clearDraft(`${dk}:${k}`));
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
