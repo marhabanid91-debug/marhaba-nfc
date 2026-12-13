@@ -67,7 +67,20 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType>({} as AppContextType);
 
+// الشاشات التي نعيد المستخدم إليها بعد إعادة تحميل الصفحة (بدل إرجاعه للرئيسية)
+const RESTORABLE: Screen[] = ["identity-detail", "emergency", "business", "events", "accessory", "settings", "company"];
+const NAV_KEY = "mh_nav";
+function readNav(): { screen: Screen; id: string | null } | null {
+  try {
+    const o = JSON.parse(localStorage.getItem(NAV_KEY) || "null");
+    if (!o || Date.now() - o.t > 12 * 3600 * 1000 || !RESTORABLE.includes(o.screen)) return null;
+    return { screen: o.screen, id: o.id || null };
+  } catch { return null; }
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
+  // آخر مستخدم حمّلنا بياناته: أحداث تسجيل الدخول المتكررة لنفس المستخدم (مثل العودة للتبويب) لا تُعيده للرئيسية
+  const loadedForRef = useRef<string | null>(null);
   const [lang, setLangState] = useState<Language>("ar");
   const [screen, setScreenState] = useState<Screen>("card-scan");
   const [prevScreen, setPrevScreen] = useState<Screen>("home");
@@ -93,6 +106,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCreatingIdState(id);
     try { if (id) sessionStorage.setItem("creating_identity", id); else sessionStorage.removeItem("creating_identity"); } catch {}
   };
+  const creatingIdRef = useRef<string | null>(null);
+  creatingIdRef.current = creatingId;
   const [readerPreviewMode, setReaderPreviewMode] = useState<ActiveMode>("business");
   const [dbLoading, setDbLoading] = useState(false);
   // Gate that hides the card-scan welcome screen from ever flashing on
@@ -118,6 +133,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const depthRef = useRef(0);
   const exitArmedRef = useRef(false);
   const [exitHint, setExitHint] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (!supabaseUser) return;
+      if (RESTORABLE.includes(screen)) localStorage.setItem(NAV_KEY, JSON.stringify({ screen, id: activeIdentityId, t: Date.now() }));
+      else if (screen === "home" || screen === "auth") localStorage.removeItem(NAV_KEY);
+    } catch {}
+  }, [screen, activeIdentityId, supabaseUser]);
 
   const setScreen = (s: Screen) => {
     if (s === screen) return;
@@ -271,7 +294,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (session?.user) {
         const su = session.user;
         setSupabaseUser(su);
-        const shouldReload = event === "SIGNED_IN" || event === "INITIAL_SESSION";
+        const shouldReload = (event === "SIGNED_IN" || event === "INITIAL_SESSION") && loadedForRef.current !== su.id;
 
         const isGoogle = su.app_metadata?.provider === "google";
         if (event === "SIGNED_IN" && isGoogle) {
@@ -292,11 +315,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setUser(appUser);
 
         if (shouldReload) {
+          loadedForRef.current = su.id;
           setDbLoading(true);
+          let restored: { screen: Screen; id: string | null } | null = null;
           try {
             const loaded = await loadUserIdentities(su.id);
             setIdentities(loaded);
             if (loaded.length) setActiveIdentityId(loaded[0].id);
+            // استعادة الشاشة التي كان فيها المستخدم (إن لم تكن هناك عمليات استلام/إنشاء معلّقة)
+            const nav = readNav();
+            if (nav && !creatingIdRef.current && !localStorage.getItem("pending_serial") && !localStorage.getItem("pending_claim_code") && !localStorage.getItem("pending_gift")) {
+              const needsId = nav.screen !== "settings" && nav.screen !== "company" && nav.screen !== "accessory";
+              if (!needsId || (nav.id && loaded.some((x) => x.id === nav.id))) {
+                restored = nav;
+                if (nav.id && loaded.some((x) => x.id === nav.id)) setActiveIdentityId(nav.id);
+              }
+            }
 
             const pendingGift = localStorage.getItem("pending_gift");
             if (pendingGift) {
@@ -341,10 +375,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
           } finally {
             setDbLoading(false);
           }
-          setScreenState("home");
+          if (restored) {
+            // نُبقي المدخل في سجل المتصفح كما هو ونغيّر الشاشة فقط
+            setScreenState(restored.screen);
+          } else {
+            setScreenState("home");
+          }
         }
         setInitializing(false);
       } else {
+        loadedForRef.current = null;
+        try { localStorage.removeItem(NAV_KEY); } catch {}
         setSupabaseUser(null);
         setUser(null);
         setIsAdmin(false);
