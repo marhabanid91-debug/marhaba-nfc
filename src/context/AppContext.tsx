@@ -106,6 +106,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCreatingIdState(id);
     try { if (id) sessionStorage.setItem("creating_identity", id); else sessionStorage.removeItem("creating_identity"); } catch {}
   };
+  // شاشة الترحيب (إدخال الكود) تظهر في أول فتح فقط؛ بعدها يُفتح التطبيق على تسجيل الدخول
+  const welcomedBeforeRef = useRef<boolean>((() => { try { return localStorage.getItem("mh_welcomed") === "1"; } catch { return false; } })());
   const creatingIdRef = useRef<string | null>(null);
   creatingIdRef.current = creatingId;
   const [readerPreviewMode, setReaderPreviewMode] = useState<ActiveMode>("business");
@@ -133,6 +135,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const depthRef = useRef(0);
   const exitArmedRef = useRef(false);
   const [exitHint, setExitHint] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (screen === "card-scan") {
+        if (initializing) return;
+        if (welcomedBeforeRef.current) setScreenState("auth");
+        else localStorage.setItem("mh_welcomed", "1");
+      } else if (screen === "home" || screen === "auth") {
+        localStorage.setItem("mh_welcomed", "1");
+      }
+    } catch {}
+  }, [screen, initializing]);
 
   useEffect(() => {
     try {
