@@ -1,496 +1,334 @@
-import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from "react";
-import { Language, Screen, Identity, User, ActiveMode } from "../types";
-import { translations, TKey } from "../i18n";
-import { supabase } from "../lib/supabase";
-import {
-  loadUserIdentities, createIdentity, updateIdentityMode as dbUpdateMode,
-  updateIdentityActive, deleteIdentityFromDB, loadProfile, upsertProfile,
-  activateCard, claimIdentity, serialForToken, isTokenCard, SerialRecord, loadPublicIdentityBySerial, lookupSerial,
-} from "../lib/db";
-import { getGiftBySerial, claimGift } from "../lib/gift";
+import StatsBox from "./StatsBox";
+import { useDraftState, clearDraft } from "../lib/draft";
+import FlowHeader, { useFlow } from "./FlowHeader";
+import { useState, useRef, useEffect } from "react";
+import { useApp } from "../context/AppContext";
+import { EventStatus, SocialLinks, LocationItem } from "../types";
+import { LocationFields, cleanLocations } from "./LocationFields";
+import { SocialIcon } from "./SocialIcon";
+import { saveEventsData, uploadIdentityPhoto } from "../lib/db";
 
-const defaultVisibility = {
-  birthDate: true, bloodType: true, conditions: true,
-  allergies: true, medications: true, firstAidInstructions: true,
-};
+const socialPlatforms: { key: keyof SocialLinks; label: string; icon: string; prefix: string; placeholder: string }[] = [
+  { key: "googleReview", label: "تقييم قوقل", icon: "⭐", prefix: "https://", placeholder: "رابط تقييم قوقل: https://g.page/r/…/review" },
+  { key: "works", label: "معرض الأعمال", icon: "🖼️", prefix: "https://", placeholder: "رابط معرض الأعمال: https://…" },
+  { key: "catalog", label: "الكتالوج", icon: "📖", prefix: "https://", placeholder: "رابط الكتالوج: https://…" },
+  { key: "instagram", label: "Instagram", icon: "📸", prefix: "https://instagram.com/", placeholder: "https://instagram.com/username" },
+  { key: "tiktok",    label: "TikTok",    icon: "🎵", prefix: "https://tiktok.com/@",   placeholder: "https://tiktok.com/@username" },
+  { key: "facebook",  label: "Facebook",  icon: "👥", prefix: "https://facebook.com/",  placeholder: "https://facebook.com/username" },
+  { key: "snapchat",  label: "Snapchat",  icon: "👻", prefix: "https://snapchat.com/add/", placeholder: "https://snapchat.com/add/username" },
+  { key: "twitter",   label: "X (Twitter)", icon: "🐦", prefix: "https://x.com/",       placeholder: "https://x.com/username" },
+  { key: "youtube",   label: "YouTube",   icon: "▶️", prefix: "https://youtube.com/@",  placeholder: "https://youtube.com/@channel" },
+  { key: "linkedin",  label: "LinkedIn",  icon: "💼", prefix: "https://linkedin.com/in/", placeholder: "https://linkedin.com/in/username" },
+  { key: "whatsapp",  label: "WhatsApp",  icon: "💬", prefix: "https://wa.me/",         placeholder: "https://wa.me/966500000000" },
+  { key: "website",   label: "Website",   icon: "🌐", prefix: "https://",               placeholder: "https://yoursite.com" },
+];
 
-const makeDefaultIdentity = (name = ""): Omit<Identity, "id" | "serialNumber"> => ({
-  activeMode: "business",
-  isActive: true,
-  emergency: {
-    photo: "", name, birthDate: "", bloodType: "",
-    conditions: "", allergies: "", medications: "", firstAidInstructions: "",
-    emergencyContacts: [], visibility: { ...defaultVisibility },
-  },
-  business: { photo: "", name, jobTitle: "", company: "", bio: "", phone: "", email: "", website: "", location: "", socialLinks: {} },
-  events: { photo: "", name, bio: "", eventName: "", eventLocation: "", status: "" as const, ticketLink: "", socialLinks: {} },
-  offlineSettings: { name: true, contactPhone: true, emergencyPhone: true },
-});
-
-interface AppContextType {
-  lang: Language;
-  setLang: (l: Language) => void;
-  t: (key: TKey) => string;
-  screen: Screen;
-  setScreen: (s: Screen) => void;
-  prevScreen: Screen;
-  user: User | null;
-  setUser: (u: User | null) => void;
-  setAvatarUrl: (url: string) => void;
-  identities: Identity[];
-  setIdentities: (ids: Identity[]) => void;
-  activeIdentityId: string | null;
-  setActiveIdentityId: (id: string | null) => void;
-  creatingId: string | null;
-  setCreatingId: (id: string | null) => void;
-  updateIdentityMode: (id: string, mode: ActiveMode) => void;
-  addIdentity: (name: string) => void;
-  deleteIdentity: (id: string) => void;
-  toggleIdentityActive: (id: string) => void;
-  readerPreviewMode: ActiveMode;
-  setReaderPreviewMode: (m: ActiveMode) => void;
-  darkMode: boolean;
-  setDarkMode: (v: boolean) => void;
-  disclaimerAcknowledged: boolean;
-  setDisclaimerAcknowledged: (v: boolean) => void;
-  dbLoading: boolean;
-  initializing: boolean;
-  supabaseUser: any;
-  isAdmin: boolean;
-  pendingSerial: SerialRecord | null;
-  setPendingSerial: (c: SerialRecord | null) => void;
-  gateSerial: string | null;
-  setGateSerial: (s: string | null) => void;
-  authMode: "login" | "register";
-  setAuthMode: (m: "login" | "register") => void;
+function normaliseUrl(raw: string, prefix: string): string {
+  const v = raw.trim();
+  if (!v) return "";
+  if (v.startsWith("http://") || v.startsWith("https://")) return v;
+  return `${prefix}${v.replace(/^@/, "")}`;
 }
 
-const AppContext = createContext<AppContextType>({} as AppContextType);
+export default function EventsScreen() {
+  const { t, lang, identities, setIdentities, activeIdentityId, setScreen, supabaseUser } = useApp();
+  const { creating, after, finish } = useFlow();
+  const identity = identities.find((i) => i.id === activeIdentityId) || identities[0];
+  const data = identity?.events;
 
-// الشاشات التي نعيد المستخدم إليها بعد إعادة تحميل الصفحة (بدل إرجاعه للرئيسية)
-const RESTORABLE: Screen[] = ["identity-detail", "emergency", "business", "events", "accessory", "settings", "company"];
-const NAV_KEY = "mh_nav";
-function readNav(): { screen: Screen; id: string | null } | null {
-  try {
-    const o = JSON.parse(localStorage.getItem(NAV_KEY) || "null");
-    if (!o || Date.now() - o.t > 12 * 3600 * 1000 || !RESTORABLE.includes(o.screen)) return null;
-    return { screen: o.screen, id: o.id || null };
-  } catch { return null; }
-}
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState<string>(data?.photo || "");
+  useEffect(() => { if (form.photo && !photoPreview) setPhotoPreview(form.photo); }, []);
+  const [uploadError, setUploadError] = useState("");
 
-export function AppProvider({ children }: { children: ReactNode }) {
-  // آخر مستخدم حمّلنا بياناته: أحداث تسجيل الدخول المتكررة لنفس المستخدم (مثل العودة للتبويب) لا تُعيده للرئيسية
-  const loadedForRef = useRef<string | null>(null);
-  const [lang, setLangState] = useState<Language>("ar");
-  const [screen, setScreenState] = useState<Screen>("card-scan");
-  const [prevScreen, setPrevScreen] = useState<Screen>("home");
-  const [user, setUser] = useState<User | null>(null);
-  const [supabaseUser, setSupabaseUser] = useState<any>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [pendingSerial, setPendingSerial] = useState<SerialRecord | null>(() => {
-    const s = localStorage.getItem("pending_serial");
-    return s ? { serial_number: s, status: "available", identity_id: null } : null;
+  const dk = `${identity?.id || "x"}:events`;
+  const [form, setForm] = useDraftState(`${dk}:form`, {
+    name: data?.name || "",
+    photo: data?.photo || "",
+    bio: data?.bio || "",
+    eventName: data?.eventName || "",
+    eventLocation: data?.eventLocation || "",
+    status: data?.status || ("" as EventStatus),
+    ticketLink: data?.ticketLink || "",
   });
-  const [authMode, setAuthMode] = useState<"login" | "register">(
-    localStorage.getItem("pending_serial") || localStorage.getItem("pending_claim_code") || localStorage.getItem("pending_gift") ? "register" : "login"
-  );
-  // الرقم المتوقع عند مسح بطاقة غير مفعّلة (يجب على الزائر إدخاله قبل أي تسجيل)
-  const [gateSerial, setGateSerial] = useState<string | null>(null);
-  const [identities, setIdentities] = useState<Identity[]>([]);
-  const [activeIdentityId, setActiveIdentityId] = useState<string | null>(null);
-  // هوية قيد الإنشاء (تُحفظ في sessionStorage لأن إنشاءها يُعيد تحميل الصفحة)
-  const [creatingId, setCreatingIdState] = useState<string | null>(() => {
-    try { return sessionStorage.getItem("creating_identity"); } catch { return null; }
-  });
-  const setCreatingId = (id: string | null) => {
-    setCreatingIdState(id);
-    try { if (id) sessionStorage.setItem("creating_identity", id); else sessionStorage.removeItem("creating_identity"); } catch {}
-  };
-  // شاشة الترحيب (إدخال الكود) تظهر في أول فتح فقط؛ بعدها يُفتح التطبيق على تسجيل الدخول
-  const welcomedBeforeRef = useRef<boolean>((() => { try { return localStorage.getItem("mh_welcomed") === "1"; } catch { return false; } })());
-  const creatingIdRef = useRef<string | null>(null);
-  creatingIdRef.current = creatingId;
-  const [readerPreviewMode, setReaderPreviewMode] = useState<ActiveMode>("business");
-  const [dbLoading, setDbLoading] = useState(false);
-  // Gate that hides the card-scan welcome screen from ever flashing on
-  // startup — while true, App.tsx renders a plain loading spinner instead,
-  // whether we're resolving a scanned serial or just checking the session.
-  const [initializing, setInitializing] = useState(true);
-  const [disclaimerAcknowledged, setDisclaimerAcknowledgedState] = useState<boolean>(() =>
-    localStorage.getItem("marhaba-disclaimer") === "true"
-  );
-  const [darkMode, setDarkModeState] = useState<boolean>(() => {
-    const saved = localStorage.getItem("marhaba-theme");
-    return saved ? saved === "dark" : true;
-  });
+  const [socialLinks, setSocialLinks] = useDraftState<SocialLinks>(`${dk}:social`, data?.socialLinks || {});
+  const [locations, setLocations] = useDraftState<LocationItem[]>(`${dk}:loc`, data?.locations || []);
+  const [saved, setSaved] = useState(false);
+  const [offers, setOffers] = useDraftState<{ title: string; how?: string }[]>(`${dk}:offers`, data?.socialLinks?.promo?.offers || []);
+  const setOffer = (i: number, patch: Partial<{ title: string; how: string }>) =>
+    setOffers((prev) => prev.map((o, k) => (k === i ? { ...o, ...patch } : o)));
 
-  // ===== زر الرجوع: يعيد للصفحة السابقة داخل التطبيق بدل الخروج من الموقع =====
-  const screenRef = useRef<Screen>(screen);
-  screenRef.current = screen;
-  const userRef = useRef<any>(null);
-  userRef.current = supabaseUser;
-  const pushedRef = useRef(false);
-  const fromPopRef = useRef(false);
-  // عمق المدخل الحالي في سجل المتصفح: 0 = بداية السجل (نعترض عندها الخروج ونطلب تأكيداً)
-  const depthRef = useRef(0);
-  const exitArmedRef = useRef(false);
-  const [exitHint, setExitHint] = useState(false);
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const localUrl = URL.createObjectURL(file);
+    setPhotoPreview(localUrl);
+    setUploadError("");
 
-  useEffect(() => {
-    try {
-      if (screen === "card-scan") {
-        if (initializing) return;
-        if (welcomedBeforeRef.current) setScreenState("auth");
-        else localStorage.setItem("mh_welcomed", "1");
-      } else if (screen === "home" || screen === "auth") {
-        localStorage.setItem("mh_welcomed", "1");
-      }
-    } catch {}
-  }, [screen, initializing]);
-
-  useEffect(() => {
-    try {
-      if (!supabaseUser) return;
-      if (RESTORABLE.includes(screen)) localStorage.setItem(NAV_KEY, JSON.stringify({ screen, id: activeIdentityId, t: Date.now() }));
-      else if (screen === "home" || screen === "auth") localStorage.removeItem(NAV_KEY);
-    } catch {}
-  }, [screen, activeIdentityId, supabaseUser]);
-
-  const setScreen = (s: Screen) => {
-    if (s === screen) return;
-    setPrevScreen(screen);
-    pushedRef.current = true;
-    depthRef.current += 1;
-    try { window.history.pushState({ app: true, screen: s, d: depthRef.current }, ""); } catch {}
-    setScreenState(s);
-  };
-
-  // عند أول تحميل: مدخل أساس (d=0) ثم مدخل فوقه (d=1)، حتى يمكن اعتراض الرجوع للخروج
-  useEffect(() => {
-    try {
-      const st = window.history.state as { app?: boolean; d?: number } | null;
-      if (st && st.app) { depthRef.current = st.d ?? 0; return; } // إعادة تحميل: السجل موجود
-      window.history.replaceState({ app: true, screen: screenRef.current, d: 0 }, "");
-      window.history.pushState({ app: true, screen: screenRef.current, d: 1 }, "");
-      depthRef.current = 1;
-    } catch {}
-  }, []);
-
-  // أي تغيير آخر للصفحة (تحميل أولي، توجيه بعد الدخول…) يستبدل المدخل الحالي ولا يضيف مدخلاً جديداً
-  useEffect(() => {
-    if (pushedRef.current) { pushedRef.current = false; return; }
-    if (fromPopRef.current) { fromPopRef.current = false; return; }
-    try { window.history.replaceState({ app: true, screen, d: depthRef.current }, ""); } catch {}
-  }, [screen]);
-
-  useEffect(() => {
-    const onPop = (e: PopStateEvent) => {
-      const st = e.state as { app?: boolean; screen?: Screen; d?: number } | null;
-      if (!st || !st.app || !st.screen) return;
-      depthRef.current = st.d ?? 0;
-      // وصلنا لبداية السجل: الضغطة الأولى تُظهر تنبيهاً، والثانية خلال ثوانٍ تخرج
-      if (st.d === 0) {
-        if (!userRef.current || exitArmedRef.current) {
-          exitArmedRef.current = false;
-          setExitHint(false);
-          try { window.history.back(); } catch {}
-          return;
-        }
-        exitArmedRef.current = true;
-        setExitHint(true);
-        window.setTimeout(() => { exitArmedRef.current = false; setExitHint(false); }, 2500);
-        depthRef.current = 1;
-        try { window.history.pushState({ app: true, screen: screenRef.current, d: 1 }, ""); } catch {}
-        return;
-      }
-      let target: Screen = st.screen;
-      // بعد تسجيل الدخول لا نعود لشاشات الدخول أو المسح، بل للرئيسية
-      if (userRef.current && (target === "auth" || target === "card-scan" || target === "serial-gate")) target = "home";
-      if (target === screenRef.current) return;
-      fromPopRef.current = true;
-      setScreenState(target);
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-
-  const setDarkMode = (v: boolean) => {
-    setDarkModeState(v);
-    localStorage.setItem("marhaba-theme", v ? "dark" : "light");
-    document.documentElement.setAttribute("data-theme", v ? "dark" : "light");
-  };
-
-  const setDisclaimerAcknowledged = (v: boolean) => {
-    setDisclaimerAcknowledgedState(v);
-    localStorage.setItem("marhaba-disclaimer", v ? "true" : "false");
-  };
-
-  const setLang = (l: Language) => {
-    setLangState(l);
-    document.documentElement.dir = l === "ar" ? "rtl" : "ltr";
-    document.documentElement.lang = l;
-  };
-
-  useEffect(() => {
-    document.documentElement.dir = "rtl";
-    document.documentElement.lang = "ar";
-    const saved = localStorage.getItem("marhaba-theme");
-    document.documentElement.setAttribute("data-theme", saved === "light" ? "light" : "dark");
-
-    const params = new URLSearchParams(window.location.search);
-    const tokenFromUrl = params.get("c");
-    const rawSerialFromUrl = params.get("serial");
-
-    if (tokenFromUrl || rawSerialFromUrl) {
-      // البطاقات الجديدة تُفتح برمز عشوائي (?c=)، والبطاقات ذات الرمز لا تُفتح بالرقم التسلسلي
-      const resolveSerial = async (): Promise<string | null> => {
-        if (tokenFromUrl) return await serialForToken(tokenFromUrl);
-        if (await isTokenCard(rawSerialFromUrl!)) return null;
-        return rawSerialFromUrl;
-      };
-      resolveSerial().then((serialFromUrl) => {
-      if (!serialFromUrl) {
-        setScreenState("auth");
-        setInitializing(false);
-        return;
-      }
-      return getGiftBySerial(serialFromUrl).then((gift) => {
-        // بطاقة هدية مفعّلة: تُعرض صفحة الهدية فقط
-        if (gift && gift.status === "linked") {
-          setScreenState("reader-gift");
-          setInitializing(false);
-          return;
-        }
-        // بطاقة هدية لم تُفعَّل بعد: يسجّل المُهدي دخوله ثم تُفعَّل على حسابه
-        if (gift) {
-          localStorage.setItem("pending_gift", gift.serial);
-          window.location.replace(window.location.pathname);
-          return;
-        }
-        return loadPublicIdentityBySerial(serialFromUrl, tokenFromUrl).then(async (identity) => {
-        if (identity) {
-          setIdentities([identity]);
-          setActiveIdentityId(identity.id);
-          setReaderPreviewMode(identity.activeMode);
-          setScreenState(`reader-${identity.activeMode}` as Screen);
-          setInitializing(false);
-          return;
-        }
-        const lookup = await lookupSerial(serialFromUrl);
-        if (lookup.status === "available") {
-          // بطاقة غير مفعّلة: لا تسجيل ولا ربط قبل إدخال الرقم المرفق مع البطاقة
-          setGateSerial(lookup.record.serial_number);
-          setScreenState("serial-gate");
-          setInitializing(false);
-          return;
-        }
-        setScreenState("auth");
-        setInitializing(false);
-        });
-      });
-      }).catch(() => {
-        setScreenState("auth");
-        setInitializing(false);
-      });
-      return;
-    }
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) {
-        setScreenState("auth");
-        setInitializing(false);
-      }
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === "PASSWORD_RECOVERY") return;
-
-      if (session?.user) {
-        const su = session.user;
-        setSupabaseUser(su);
-        const shouldReload = (event === "SIGNED_IN" || event === "INITIAL_SESSION") && loadedForRef.current !== su.id;
-
-        const isGoogle = su.app_metadata?.provider === "google";
-        if (event === "SIGNED_IN" && isGoogle) {
-          upsertProfile(su.id, {
-            avatar_url: su.user_metadata?.avatar_url ?? undefined,
-          }).catch(() => {});
-        }
-
-        const profile = await loadProfile(su.id).catch(() => ({ avatar_url: null, is_admin: false }));
-        setIsAdmin(profile.is_admin);
-        const appUser: User = {
-          id: su.id,
-          name: su.user_metadata?.full_name || su.email?.split("@")[0] || "مستخدم",
-          email: su.email || "",
-          emailConfirmed: su.email_confirmed_at != null,
-          avatarUrl: profile.avatar_url ?? su.user_metadata?.avatar_url ?? null,
-        };
-        setUser(appUser);
-
-        if (shouldReload) {
-          loadedForRef.current = su.id;
-          setDbLoading(true);
-          let restored: { screen: Screen; id: string | null } | null = null;
-          try {
-            const loaded = await loadUserIdentities(su.id);
-            setIdentities(loaded);
-            if (loaded.length) setActiveIdentityId(loaded[0].id);
-            // استعادة الشاشة التي كان فيها المستخدم (إن لم تكن هناك عمليات استلام/إنشاء معلّقة)
-            const nav = readNav();
-            if (nav && !creatingIdRef.current && !localStorage.getItem("pending_serial") && !localStorage.getItem("pending_claim_code") && !localStorage.getItem("pending_gift")) {
-              const needsId = nav.screen !== "settings" && nav.screen !== "company" && nav.screen !== "accessory";
-              if (!needsId || (nav.id && loaded.some((x) => x.id === nav.id))) {
-                restored = nav;
-                if (nav.id && loaded.some((x) => x.id === nav.id)) setActiveIdentityId(nav.id);
-              }
-            }
-
-            const pendingGift = localStorage.getItem("pending_gift");
-            if (pendingGift) {
-              claimGift(pendingGift)
-                .then(() => localStorage.removeItem("pending_gift"))
-                .catch(() => {});
-            }
-
-            // pending_serial لا يُكتب إلا بعد التحقق من الرقم في شاشة serial-gate
-            const pendingCode = localStorage.getItem("pending_serial");
-            const pendingActCode = localStorage.getItem("pending_code") || "";
-            if (pendingCode) {
-              try {
-                let targetId = loaded.length && !loaded[0].serialNumber ? loaded[0].id : null;
-                if (!targetId) targetId = await createIdentity(su.id, "هويتي الجديدة");
-                if (targetId) {
-                  const ok = await activateCard(pendingCode, pendingActCode, targetId);
-                  if (ok) setIdentities(await loadUserIdentities(su.id));
-                }
-              } catch { /* ignore */ }
-              localStorage.removeItem("pending_serial");
-              localStorage.removeItem("pending_code");
-            }
-            // استلام هوية سلّمها وكيل (بنفس رمز التفعيل)
-            const claimCode = localStorage.getItem("pending_claim_code");
-            if (claimCode) {
-              try {
-                const got = await claimIdentity(localStorage.getItem("pending_claim_serial"), claimCode);
-                if (got) {
-                  const reloaded = await loadUserIdentities(su.id);
-                  setIdentities(reloaded);
-                  const mine = reloaded.find((x) => x.serialNumber === got);
-                  if (mine) setActiveIdentityId(mine.id);
-                }
-              } catch { /* ignore */ }
-              localStorage.removeItem("pending_claim_serial");
-              localStorage.removeItem("pending_claim_code");
-            }
-            setPendingSerial(null);
-          } catch {
-            // silently continue
-          } finally {
-            setDbLoading(false);
-          }
-          if (restored) {
-            // نُبقي المدخل في سجل المتصفح كما هو ونغيّر الشاشة فقط
-            setScreenState(restored.screen);
-          } else {
-            setScreenState("home");
-          }
-        }
-        setInitializing(false);
-      } else {
-        loadedForRef.current = null;
-        try { localStorage.removeItem(NAV_KEY); } catch {}
-        setSupabaseUser(null);
-        setUser(null);
-        setIsAdmin(false);
-        setIdentities([]);
-        setActiveIdentityId(null);
-        setScreenState("auth");
-        setInitializing(false);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  const setAvatarUrl = (url: string) =>
-    setUser((prev) => prev ? { ...prev, avatarUrl: url } : prev);
-
-  const t = (key: TKey): string => translations[lang][key] as string;
-
-  const updateIdentityMode = (id: string, mode: ActiveMode) => {
-    setIdentities((prev) => prev.map((i) => i.id === id ? { ...i, activeMode: mode } : i));
-    if (supabaseUser) dbUpdateMode(id, mode).catch(() => {});
-  };
-
-  const addIdentity = async (name: string) => {
-    if (supabaseUser) {
-      setDbLoading(true);
+    if (supabaseUser && identity?.id) {
+      setPhotoUploading(true);
       try {
-        const newId = await createIdentity(supabaseUser.id, name);
-        if (newId) {
-          const newIdentity: Identity = { id: newId, serialNumber: null, ...makeDefaultIdentity(name) };
-          setIdentities((prev) => [...prev, newIdentity]);
-          setActiveIdentityId(newId);
+        const url = await uploadIdentityPhoto(supabaseUser.id, identity.id, "events", file);
+        if (url) {
+          setForm((f) => ({ ...f, photo: url }));
+          setPhotoPreview(url);
+        } else {
+          setUploadError(lang === "ar" ? "فشل رفع الصورة" : "Photo upload failed");
         }
       } finally {
-        setDbLoading(false);
+        setPhotoUploading(false);
       }
     } else {
-      const newId = String(Date.now());
-      const newIdentity: Identity = { id: newId, serialNumber: null, ...makeDefaultIdentity(name) };
-      setIdentities((prev) => [...prev, newIdentity]);
-      setActiveIdentityId(newId);
+      setForm((f) => ({ ...f, photo: localUrl }));
     }
+    e.target.value = "";
   };
 
-  const deleteIdentity = (id: string) => {
-    const remaining = identities.filter((i) => i.id !== id);
-    setIdentities(remaining);
-    setActiveIdentityId(remaining[0]?.id || null);
-    if (supabaseUser) deleteIdentityFromDB(id).catch(() => {});
+  const save = () => {
+    // نُبقي البيانات الاجتماعية القديمة مخزّنة (لا تُعرض) حتى لا تضيع
+    const normLinks: SocialLinks = { ...(data?.socialLinks || {}) };
+    for (const p of socialPlatforms) {
+      delete (normLinks as any)[p.key];
+      const raw = (socialLinks as any)[p.key] || "";
+      if (raw) (normLinks as any)[p.key] = normaliseUrl(raw, p.prefix);
+    }
+    delete (normLinks as any).giftSerial;
+    const cleanOffers = offers
+      .map((o) => ({ title: (o.title || "").trim(), how: (o.how || "").trim() }))
+      .filter((o) => o.title || o.how);
+    if (cleanOffers.length) normLinks.promo = { offers: cleanOffers }; else delete normLinks.promo;
+    const sp = (socialLinks.sponsorName || "").trim();
+    if (sp) normLinks.sponsorName = sp; else delete normLinks.sponsorName;
+    if (socialLinks.eventDate) normLinks.eventDate = socialLinks.eventDate; else delete normLinks.eventDate;
+    const updatedEvents = { ...form, socialLinks: normLinks, locations: cleanLocations(locations) };
+    setIdentities(identities.map((id) =>
+      id.id === identity?.id ? { ...id, events: updatedEvents } : id
+    ));
+    if (identity?.id && supabaseUser) {
+      saveEventsData(identity.id, updatedEvents).catch(() => {});
+    }
+    setSocialLinks(normLinks);
+    ["form", "social", "loc", "offers"].forEach((k) => clearDraft(`${dk}:${k}`));
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
   };
 
-  const toggleIdentityActive = (id: string) => {
-    setIdentities((prev) => prev.map((i) => {
-      if (i.id !== id) return i;
-      const next = { ...i, isActive: !i.isActive };
-      if (supabaseUser) updateIdentityActive(id, next.isActive).catch(() => {});
-      return next;
-    }));
-  };
+  const identityName = identity?.emergency.name || identity?.business.name || identity?.events.name || (lang === "ar" ? "هوية جديدة" : "New Identity");
+
+  const statusOptions: { value: EventStatus; labelAr: string; labelEn: string }[] = [
+    { value: "sponsor",     labelAr: "رعاية",  labelEn: "Sponsor" },
+    { value: "participant", labelAr: "مشاركة", labelEn: "Participant" },
+    { value: "visitor",     labelAr: "زائر",   labelEn: "Visitor" },
+  ];
 
   return (
-    <AppContext.Provider
-      value={{
-        lang, setLang, t, screen, setScreen, prevScreen,
-        user, setUser, setAvatarUrl,
-        identities, setIdentities,
-        activeIdentityId, setActiveIdentityId,
-        creatingId, setCreatingId,
-        updateIdentityMode, addIdentity, deleteIdentity, toggleIdentityActive,
-        readerPreviewMode, setReaderPreviewMode,
-        darkMode, setDarkMode,
-        disclaimerAcknowledged, setDisclaimerAcknowledged,
-        dbLoading, initializing, supabaseUser, isAdmin, pendingSerial, setPendingSerial,
-        gateSerial, setGateSerial,
-        authMode, setAuthMode,
-      }}
-    >
-      {children}
-      {exitHint && (
-        <div style={{
-          position: "fixed", bottom: 96, left: "50%", transform: "translateX(-50%)", zIndex: 300,
-          background: "rgba(0,0,0,0.88)", color: "#fff", padding: "10px 18px", borderRadius: 20, fontSize: 13,
-          border: "1px solid var(--border-strong)", whiteSpace: "nowrap",
-        }}>
-          {lang === "ar" ? "اضغط رجوع مرة أخرى للخروج" : "Press back again to exit"}
+    <div className="screen fade-in">
+      <div style={{ padding: "24px 20px 0" }}>
+        <FlowHeader current="events" />
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
+          <div style={{
+            width: 40, height: 40, borderRadius: 12,
+            background: "rgba(155,89,182,0.15)",
+            display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20,
+          }}>🎪</div>
+          <div>
+            <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>{t("eventsData")}</h1>
+            <p style={{ fontSize: 12, color: "var(--muted-foreground)", margin: 0 }}>{identityName}</p>
+          </div>
         </div>
-      )}
-    </AppContext.Provider>
+
+        {identity?.id && <StatsBox kind="events" target={identity.id} />}
+
+        {saved && (
+          <div style={{
+            background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.3)",
+            borderRadius: 10, padding: "10px 14px", color: "#22c55e", fontSize: 13, marginBottom: 16,
+          }}>
+            ✓ {lang === "ar" ? "تم الحفظ بنجاح" : "Saved successfully"}
+          </div>
+        )}
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {/* Photo upload */}
+          <div>
+            <label style={{ fontSize: 13, color: "var(--muted-foreground)", display: "block", marginBottom: 6 }}>{t("photo")}</label>
+            <input ref={photoInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handlePhotoChange} />
+            <div
+              onClick={() => photoInputRef.current?.click()}
+              style={{
+                display: "flex", alignItems: "center", gap: 14, padding: 14,
+                background: "var(--card-elevated)", borderRadius: 12, border: "1px solid var(--border-strong)",
+                cursor: photoUploading ? "wait" : "pointer",
+              }}
+            >
+              <div style={{
+                width: 56, height: 56, borderRadius: "50%",
+                background: "rgba(155,89,182,0.12)",
+                border: "1.5px dashed rgba(155,89,182,0.4)",
+                display: "flex", alignItems: "center", justifyContent: "center",
+                fontSize: 24, flexShrink: 0, overflow: "hidden",
+              }}>
+                {photoUploading ? (
+                  <div style={{ width: 22, height: 22, borderRadius: "50%", border: "2px solid rgba(155,89,182,0.3)", borderTopColor: "#9b59b6", animation: "spin 0.7s linear infinite" }} />
+                ) : photoPreview ? (
+                  <img src={photoPreview} alt="preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                ) : "👤"}
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 600 }}>
+                  {photoUploading
+                    ? (lang === "ar" ? "جارٍ الرفع..." : "Uploading…")
+                    : photoPreview
+                      ? (lang === "ar" ? "تغيير الصورة" : "Change photo")
+                      : (lang === "ar" ? "اختر صورة" : "Choose photo")}
+                </div>
+                <div style={{ fontSize: 11, color: "var(--muted-foreground)", marginTop: 2 }}>
+                  {lang === "ar" ? "JPG أو PNG — حجم أقصى 5MB" : "JPG or PNG — max 5 MB"}
+                </div>
+              </div>
+            </div>
+            {uploadError && <p style={{ color: "var(--emergency)", fontSize: 12, marginTop: 6 }}>⚠ {uploadError}</p>}
+          </div>
+
+          <F label={t("name")} value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder={t("enterName")} />
+          <F label={t("bio")} value={form.bio} onChange={(v) => setForm({ ...form, bio: v })} placeholder={t("enterBio")} multiline optional />
+          <F label={t("eventName")} value={form.eventName} onChange={(v) => setForm({ ...form, eventName: v })} placeholder={t("enterEventName")} />
+          <F label={t("eventLocation")} value={form.eventLocation} onChange={(v) => setForm({ ...form, eventLocation: v })} placeholder={t("enterEventLocation")} optional />
+
+          {/* Status chips */}
+          <div>
+            <label style={{ fontSize: 13, color: "var(--muted-foreground)", display: "block", marginBottom: 8 }}>{t("eventStatus")}</label>
+            <div style={{ display: "flex", gap: 8 }}>
+              {statusOptions.map((s) => (
+                <button
+                  key={s.value}
+                  onClick={() => setForm({ ...form, status: form.status === s.value ? "" : s.value })}
+                  style={{
+                    flex: 1, padding: "10px 4px", borderRadius: 10,
+                    border: `1px solid ${form.status === s.value ? "rgba(155,89,182,0.5)" : "var(--border-strong)"}`,
+                    background: form.status === s.value ? "rgba(155,89,182,0.15)" : "var(--card-elevated)",
+                    color: form.status === s.value ? "var(--events)" : "var(--muted-foreground)",
+                    fontSize: 13, fontWeight: form.status === s.value ? 600 : 400,
+                    cursor: "pointer", fontFamily: "inherit",
+                  }}
+                >
+                  {lang === "ar" ? s.labelAr : s.labelEn}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <F label={t("ticketLink")} value={form.ticketLink} onChange={(v) => setForm({ ...form, ticketLink: v })} placeholder="https://tickets.com/event" type="url" optional />
+
+          {/* المواقع (حتى 3) */}
+          <LocationFields value={locations} onChange={setLocations} />
+
+          {/* موعد الفعالية والراعي */}
+          <div>
+            <label style={{ fontSize: 13, color: "var(--muted-foreground)", display: "block", marginBottom: 6 }}>
+              📅 {lang === "ar" ? "تاريخ الفعالية" : "Event date"} <span style={{ fontSize: 11, opacity: 0.6 }}>— {lang === "ar" ? "اختياري، يُظهر زر «أضف للتقويم»" : "Optional"}</span>
+            </label>
+            <input type="date" value={socialLinks.eventDate || ""} onChange={(e) => setSocialLinks({ ...socialLinks, eventDate: e.target.value })} style={{ direction: "ltr" }} />
+          </div>
+          <F label={lang === "ar" ? "برعاية" : "Sponsored by"} value={socialLinks.sponsorName || ""} onChange={(v) => setSocialLinks({ ...socialLinks, sponsorName: v })} placeholder={lang === "ar" ? "اسم الراعي (يظهر أعلى البطاقة)" : "Sponsor name"} optional />
+
+          {/* Social links */}
+          <div>
+            <label style={{ fontSize: 13, color: "var(--muted-foreground)", display: "block", marginBottom: 4 }}>
+              {t("socialLinks")} <span style={{ fontSize: 11, opacity: 0.6 }}>— {lang === "ar" ? "اختياري" : "Optional"}</span>
+            </label>
+            <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 10 }}>
+              {lang === "ar" ? "أدخل الرابط كاملاً أو اسم المستخدم فقط" : "Enter the full URL or just the username"}
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {socialPlatforms.map((p) => (
+                <div key={p.key} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ width: 28, textAlign: "center", fontSize: 18, flexShrink: 0, display: "inline-flex", justifyContent: "center" }}>{p.key === "googleReview" || p.key === "catalog" || p.key === "works" ? p.icon : <SocialIcon k={p.key} size={26} />}</span>
+                  <input
+                    type="url"
+                    inputMode="url"
+                    value={(socialLinks as any)[p.key] || ""}
+                    onChange={(e) => setSocialLinks({ ...socialLinks, [p.key]: e.target.value })}
+                    onBlur={(e) => {
+                      const v = e.target.value.trim();
+                      if (v) setSocialLinks((prev) => ({ ...prev, [p.key]: normaliseUrl(v, p.prefix) }));
+                    }}
+                    placeholder={p.placeholder}
+                    style={{ flex: 1, direction: "ltr" }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* العروض والسحوبات: تُنشأ هنا وتظهر في بطاقة الفعالية نفسها */}
+          <div>
+            <label style={{ fontSize: 13, color: "var(--muted-foreground)", display: "block", marginBottom: 4 }}>
+              🎉 {lang === "ar" ? "العروض والسحوبات" : "Offers & draws"} <span style={{ fontSize: 11, opacity: 0.6 }}>— {lang === "ar" ? "اختياري" : "Optional"}</span>
+            </label>
+            <p style={{ fontSize: 12, color: "var(--muted-foreground)", marginBottom: 8, lineHeight: 1.7 }}>
+              {lang === "ar" ? "تنشئها هنا وتظهر بنفس رابط البطاقة، لكل عرض زر «شارك الآن» وزر «تواصل فوري عبر واتساب»." : "Created here and shown on the same card link."}
+            </p>
+            {offers.map((o, i) => (
+              <div key={i} style={{ border: "1px dashed var(--border-strong)", borderRadius: 10, padding: 10, marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <span style={{ fontSize: 12, color: "var(--muted-foreground)" }}>{lang === "ar" ? `عرض ${i + 1}` : `Offer ${i + 1}`}</span>
+                  <button type="button" onClick={() => setOffers((prev) => prev.filter((_, k) => k !== i))}
+                    style={{ background: "none", border: "none", color: "var(--muted-foreground)", cursor: "pointer", fontSize: 16 }} aria-label="حذف">✕</button>
+                </div>
+                <input
+                  value={o.title}
+                  onChange={(e) => setOffer(i, { title: e.target.value })}
+                  placeholder={lang === "ar" ? "عنوان العرض أو السحب (مثال: سحب على جوال)" : "Offer or draw title"}
+                  maxLength={80}
+                  style={{ marginBottom: 6 }}
+                />
+                <textarea
+                  value={o.how || ""}
+                  onChange={(e) => setOffer(i, { how: e.target.value })}
+                  placeholder={lang === "ar" ? "طريقة المشاركة (مثال: تابعنا وشارك المنشور وعلّم ٣ من أصدقائك)" : "How to join"}
+                  maxLength={600}
+                  rows={3}
+                  style={{ resize: "vertical" }}
+                />
+              </div>
+            ))}
+            {offers.length < 20 && (
+              <button type="button" onClick={() => setOffers((prev) => [...prev, { title: "", how: "" }])}
+                style={{ width: "100%", padding: 9, borderRadius: 10, cursor: "pointer", fontFamily: "inherit",
+                  background: "transparent", border: "1px dashed var(--primary)", color: "var(--primary)", fontWeight: 600 }}>
+                ➕ {lang === "ar" ? "إضافة عرض أو سحب" : "Add offer or draw"}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div style={{ marginTop: 24, display: "flex", flexDirection: "column", gap: 10, paddingBottom: 20 }}>
+          <button className="btn-primary" onClick={() => { save(); after("done", "events"); }}>{creating ? (lang === "ar" ? "حفظ وإنهاء ✓" : "Save & finish ✓") : (lang === "ar" ? "حفظ ورجوع" : "Save & back")}</button>
+          {creating && <button className="btn-ghost" onClick={() => after("done", "events")}>{lang === "ar" ? "تخطّي" : "Skip"}</button>}
+        </div>
+      </div>
+    </div>
   );
 }
 
-export function useApp() {
-  return useContext(AppContext);
+function F({ label, value, onChange, placeholder, multiline, optional, type }: {
+  label: string; value: string; onChange: (v: string) => void;
+  placeholder?: string; multiline?: boolean; optional?: boolean; type?: string;
+}) {
+  const { lang } = useApp();
+  return (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+        <label style={{ fontSize: 13, color: "var(--muted-foreground)" }}>{label}</label>
+        {optional && <span style={{ fontSize: 11, color: "var(--muted-foreground)", opacity: 0.6 }}>{lang === "ar" ? "اختياري" : "Optional"}</span>}
+      </div>
+      {multiline ? (
+        <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={3} style={{ resize: "none" }} />
+      ) : (
+        <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} type={type || "text"} />
+      )}
+    </div>
+  );
 }
