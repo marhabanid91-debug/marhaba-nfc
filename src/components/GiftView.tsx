@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getGiftBySerial, toEmbed, safeCatalogUrl, giftItems, cleanPromo, GiftPublic } from "../lib/gift";
 import GiftContent from "./GiftContent";
+import GoalsTracker from "./GoalsTracker";
 import marhabaLogo from "../imports/marhaba-logo.png";
 import { trackOpen } from "../lib/stats";
 
@@ -65,6 +66,8 @@ export default function GiftView() {
               ستظهر هنا قريباً.
             </div>
           )}
+
+          {gift.serial && <GoalsTracker serial={gift.serial} hideIfNotOwner />}
 
           <GiftContent gift={gift} link={window.location.href} />
         </div>
