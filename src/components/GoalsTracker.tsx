@@ -8,8 +8,14 @@ import { toEmbed } from "../lib/gift";
 // لوحة أهداف العام: عنوان + صورة اختيارية (رفع أو رابط) + جدول أهداف (نص + موعد + ✓/✗). خاصة بمالك البطاقة.
 // hideIfNotOwner: في صفحة الهدية العامة لا يظهر شيء لغير المالك.
 export default function GoalsTracker({
-  serial, collapsible = false, hideIfNotOwner = false,
-}: { serial: string; collapsible?: boolean; hideIfNotOwner?: boolean }) {
+  serial, collapsible = false, hideIfNotOwner = false, publicImage = null, publicTitle = null, onLogin,
+}: {
+  serial: string; collapsible?: boolean; hideIfNotOwner?: boolean;
+  /** صورة/عنوان اللوحة العامّان: يراهما أي شخص يمسح الباركود. الأهداف تبقى للمالك فقط. */
+  publicImage?: string | null; publicTitle?: string | null;
+  /** إن وُجد يظهر زر «هذه لوحتي؟ سجّلي الدخول» لغير المسجّلين */
+  onLogin?: () => void;
+}) {
   const [state, setState] = useState<"loading" | "ok" | "none" | "error">("loading");
   const [board, setBoard] = useState<Board>({ title: "", image: "", goals: [] });
   const [open, setOpen] = useState(!collapsible);
@@ -118,7 +124,38 @@ export default function GoalsTracker({
   };
 
   if (state === "loading") return null;
-  if (state === "none" || (state === "error" && hideIfNotOwner)) return null;
+  if (state === "none" || (state === "error" && hideIfNotOwner)) {
+    const img = cleanImageUrl(publicImage);
+    const pe = img ? toEmbed(img) : { kind: "none" as const };
+    const title = (publicTitle || "").trim();
+    if (!title && pe.kind === "none" && !onLogin) return null;
+    return (
+      <div dir="rtl" style={{ width: "100%", marginBottom: 18 }}>
+        <div style={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 14, padding: 14, textAlign: "center" }}>
+          {title && <div style={{ fontWeight: 700, fontSize: 16, marginBottom: pe.kind !== "none" ? 10 : 0 }}>🎯 {title}</div>}
+          {pe.kind === "image" && (
+            <img src={pe.src} alt={title || "لوحة الأهداف"} style={{ width: "100%", maxHeight: 420, objectFit: "cover", borderRadius: 12, display: "block" }} />
+          )}
+          {pe.kind === "iframe" && (
+            <iframe src={pe.src} title={title || "لوحة الأهداف"} loading="lazy" allowFullScreen
+              style={{ width: "100%", border: 0, borderRadius: 12, aspectRatio: "4 / 3", background: "#000", display: "block" }} />
+          )}
+          {onLogin && (
+            <button
+              type="button" onClick={onLogin}
+              style={{
+                marginTop: title || pe.kind !== "none" ? 12 : 0, width: "100%", padding: "11px 14px", borderRadius: 10, cursor: "pointer",
+                fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, background: "transparent",
+                color: "var(--primary)", border: "1px solid var(--primary)",
+              }}
+            >
+              🔐 هذه لوحتي؟ سجّلي الدخول لفتح أهدافي
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (state === "error") {
     return (
       <p dir="rtl" style={{ fontSize: 12.5, color: "var(--muted-foreground)", padding: "0 14px 12px", margin: 0 }}>
