@@ -139,6 +139,9 @@ export interface GiftPublic {
   gift_catalog: string | null;
   gift_items: GiftItem[] | null;
   gift_promo?: GiftPromo | null;
+  /** صورة وعنوان لوحة الأهداف: عامّان. الأهداف نفسها خاصة بالمالك ولا تظهر هنا. */
+  board_image?: string | null;
+  board_title?: string | null;
 }
 
 /** رابط الكتالوج: https فقط، يُفتح في تبويب جديد */
@@ -157,7 +160,11 @@ export async function getGiftBySerial(rawSerial: string): Promise<GiftPublic | n
   try {
     const q = (cols: string) =>
       supabase.from("gift_public").select(cols).ilike("serial", rawSerial.trim()).maybeSingle();
-    let { data, error } = await q("serial, status, gift_title, gift_url, gift_catalog, gift_items, gift_promo");
+    let { data, error } = await q("serial, status, gift_title, gift_url, gift_catalog, gift_items, gift_promo, board_image, board_title");
+    if (error) {
+      // قبل تشغيل gift-board-public.sql
+      ({ data, error } = await q("serial, status, gift_title, gift_url, gift_catalog, gift_items, gift_promo"));
+    }
     if (error) {
       // قبل تشغيل ملف SQL الجديد: اقرأ الأعمدة القديمة حتى لا تتعطل صفحة الهدية
       ({ data, error } = await q("serial, status, gift_title, gift_url, gift_catalog, gift_items"));
