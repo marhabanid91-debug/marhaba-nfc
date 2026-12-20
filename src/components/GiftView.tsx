@@ -4,12 +4,14 @@ import GiftContent from "./GiftContent";
 import GoalsTracker from "./GoalsTracker";
 import marhabaLogo from "../imports/marhaba-logo.png";
 import { trackOpen } from "../lib/stats";
+import { useApp } from "../context/AppContext";
 
 const LANDING_LINK = "https://welcome.marhabanid.com";
 
 // صفحة الهدية التي يراها من يمسح بطاقة الهدية
 export default function GiftView() {
   const serial = new URLSearchParams(window.location.search).get("serial") || "";
+  const { supabaseUser, setScreen } = useApp();
   const [gift, setGift] = useState<GiftPublic | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -28,7 +30,7 @@ export default function GiftView() {
   useEffect(() => {
     if (statSerial) trackOpen("gift", statSerial);
   }, [statSerial]);
-  const isEmpty = !gift?.gift_title && items.length === 0 && !catalog && !promo.follow && promo.offers.length === 0;
+  const isEmpty = !gift?.gift_title && !gift?.board_image && items.length === 0 && !catalog && !promo.follow && promo.offers.length === 0;
 
   return (
     <div
@@ -67,7 +69,13 @@ export default function GiftView() {
             </div>
           )}
 
-          {gift.serial && <GoalsTracker serial={gift.serial} hideIfNotOwner />}
+          {gift.serial && (
+            <GoalsTracker
+              serial={gift.serial} hideIfNotOwner
+              publicImage={gift.board_image} publicTitle={gift.board_title}
+              onLogin={supabaseUser ? undefined : () => setScreen("auth")}
+            />
+          )}
 
           <GiftContent gift={gift} link={window.location.href} />
         </div>
