@@ -4,6 +4,7 @@ import {
   parseGoalLines, progress, saveGoals, sortGoals, todayStr, uploadBoardImage,
 } from "../lib/goals";
 import { toEmbed } from "../lib/gift";
+import { shareBoard } from "../lib/shareGoals";
 
 // لوحة أهداف العام: عنوان + صورة اختيارية (رفع أو رابط) + جدول أهداف (نص + موعد + ✓/✗). خاصة بمالك البطاقة.
 // hideIfNotOwner: في صفحة الهدية العامة لا يظهر شيء لغير المالك.
@@ -272,6 +273,15 @@ export default function GoalsTracker({
               <input ref={fileRef} type="file" accept="image/*" onChange={onPickFile} style={{ display: "none" }} />
             </div>
 
+            {goals.length > 0 && (
+              <button
+                type="button" onClick={async () => { const m = await shareBoard(board); if (m) flash(m); }}
+                style={{ ...smallBtn, width: "100%", marginTop: 12, background: "transparent", color: "var(--primary)", borderColor: "var(--primary)" }}
+              >
+                📤 مشاركة أهدافي
+              </button>
+            )}
+
             {/* شريط التقدم */}
             {p.total > 0 && (
               <div
@@ -391,7 +401,7 @@ export default function GoalsTracker({
                 </>
               )}
             </div>
-            {msg && <p style={{ fontSize: 12.5, color: "#ef4444", margin: "8px 0 0", lineHeight: 1.7 }}>{msg}</p>}
+            {msg && <p style={{ fontSize: 12.5, color: "var(--muted-foreground)", margin: "8px 0 0", lineHeight: 1.7 }}>{msg}</p>}
           </>
         )}
       </div>
