@@ -105,6 +105,7 @@ export default function HomeMenu({ onClose }: { onClose: () => void }) {
         {view === "menu" && (
           <>
             {item("📖", ar ? "تعليمات إنشاء الهوية" : "How to create an identity", ar ? "الخطوات من الربط حتى المشاركة" : "Steps from linking to sharing", () => openView("help"))}
+            {item("🎯", ar ? "أهدافي" : "My goals", ar ? "لوحة أهدافك الدائمة مع تذكير في موعد كل هدف" : "Your goals board with reminders", () => go("my-goals"))}
             {item("🧩", ar ? "خدمات رقمية أخرى" : "Other digital services", ar ? "منيو رقمي، شركات، فعاليات، توصيل… واسأل عبر واتساب" : "Ask us on WhatsApp", () => openView("services"))}
             {isAdmin && item("🛠", "لوحة المشتركين", "تفعيل الخصائص المدفوعة بالبريد", () => { ob.push(); setAdmin(true); })}
             {org && item("🏢", ar ? "مرحباً للشركات" : "Marhaba for Business", org.name, () => go("company"))}
