@@ -10,6 +10,7 @@ import { toEmbed } from "../lib/gift";
 export default function GoalsTracker({
   serial, collapsible = false, hideIfNotOwner = false, publicImage = null, publicTitle = null, onLogin,
 }: {
+  /** فارغ = لوحتي الشخصية الدائمة */
   serial: string; collapsible?: boolean; hideIfNotOwner?: boolean;
   /** صورة/عنوان اللوحة العامّان: يراهما أي شخص يمسح الباركود. الأهداف تبقى للمالك فقط. */
   publicImage?: string | null; publicTitle?: string | null;
@@ -19,6 +20,7 @@ export default function GoalsTracker({
   const [state, setState] = useState<"loading" | "ok" | "none" | "error">("loading");
   const [board, setBoard] = useState<Board>({ title: "", image: "", goals: [] });
   const [open, setOpen] = useState(!collapsible);
+  const personal = !serial;
   const [text, setText] = useState("");
   const [due, setDue] = useState("");
   const [bulk, setBulk] = useState(false);
@@ -159,7 +161,7 @@ export default function GoalsTracker({
   if (state === "error") {
     return (
       <p dir="rtl" style={{ fontSize: 12.5, color: "var(--muted-foreground)", padding: "0 14px 12px", margin: 0 }}>
-        🎯 الأهداف غير مفعّلة بعد (شغّلي ملفي gift-goals.sql ثم gift-goals-v2.sql في Supabase).
+        🎯 الأهداف غير مفعّلة بعد (شغّلي ملفات SQL الخاصة بالأهداف في Supabase).
       </p>
     );
   }
@@ -203,7 +205,7 @@ export default function GoalsTracker({
     >
       <span style={{ fontSize: 18 }}>🎯</span>
       <span style={{ flex: 1, fontWeight: 700, fontSize: 15, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {board.title || "أهدافي"}
+        {board.title || (personal ? "أهدافي" : "أهداف الهدية")}
       </span>
       {p.total > 0 && <span style={{ fontSize: 12.5, color: "var(--muted-foreground)" }}>{p.done} من {p.total}</span>}
       {collapsible && <span style={{ color: "var(--muted-foreground)", fontSize: 12 }}>{open ? "▲" : "▼"}</span>}
@@ -220,7 +222,7 @@ export default function GoalsTracker({
             <input
               value={titleDraft} maxLength={MAX_TITLE} onChange={(e) => setTitleDraft(e.target.value)}
               onBlur={saveTitle} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-              placeholder="عنوان اللوحة، مثل: أهداف 2027" aria-label="عنوان اللوحة"
+              placeholder={personal ? "عنوان لوحتي، مثل: أهداف 2027" : "عنوان اللوحة، مثل: أهداف 2027"} aria-label="عنوان اللوحة"
               style={{ ...input, marginTop: 12, fontWeight: 700 }}
             />
 
