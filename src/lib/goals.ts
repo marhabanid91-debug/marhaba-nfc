@@ -121,9 +121,13 @@ export function parseGoalLines(raw: string, due = ""): Goal[] {
     .map((text) => ({ id: newGoalId(), text, due, status: "open" as GoalStatus }));
 }
 
+/** serial فارغ = لوحتي الشخصية الدائمة (على مستوى الحساب)، وإلا لوحة هدية */
 export async function loadGoals(serial: string): Promise<GoalsLoad> {
   try {
-    const { data, error } = await supabase.rpc("get_gift_goals", { p_serial: serial });
+    const { data, error } = serial
+      ? await supabase.rpc("get_gift_goals", { p_serial: serial })
+      : await supabase.rpc("get_my_goals");
+    if (!serial && !error && (data === null || data === undefined)) return { state: "ok", board: { title: "", image: "", goals: [] } };
     if (error) return { state: "error" };
     if (data === null || data === undefined) return { state: "none" };
     return { state: "ok", board: cleanBoard(data) };
@@ -135,7 +139,9 @@ export async function loadGoals(serial: string): Promise<GoalsLoad> {
 export async function saveGoals(serial: string, board: Board): Promise<boolean> {
   try {
     const b = cleanBoard(board);
-    const { data, error } = await supabase.rpc("set_gift_goals", { p_serial: serial, p_goals: b });
+    const { data, error } = serial
+      ? await supabase.rpc("set_gift_goals", { p_serial: serial, p_goals: b })
+      : await supabase.rpc("set_my_goals", { p_goals: b });
     return !error && data === true;
   } catch {
     return false;
@@ -180,7 +186,7 @@ export async function uploadBoardImage(serial: string, file: File): Promise<Uplo
   const blob = await compressToJpeg(file);
   if (!blob) return { ok: false, reason: "decode" };
   const safe = serial.replace(/[^A-Za-z0-9_-]/g, "");
-  const path = `${uid}/gifts/${safe}-board.jpg`;
+  const path = safe ? `${uid}/gifts/${safe}-board.jpg` : `${uid}/goals/my-board.jpg`;
   const { error } = await supabase.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg" });
   if (error) return { ok: false, reason: "upload" };
   const { data } = supabase.storage.from("avatars").getPublicUrl(path);
