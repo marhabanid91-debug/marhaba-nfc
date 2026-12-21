@@ -7,6 +7,7 @@ export type Screen =
   | "business"
   | "events"
   | "accessory"
+  | "my-goals"
   | "settings"
   | "reader-emergency"
   | "reader-business"
