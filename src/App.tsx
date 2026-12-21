@@ -4,6 +4,7 @@ import HomeScreen from "./components/HomeScreen";
 import EmergencyScreen from "./components/EmergencyScreen";
 import BusinessScreen from "./components/BusinessScreen";
 import EventsScreen from "./components/EventsScreen";
+import MyGoalsScreen from "./components/MyGoalsScreen";
 import AccessoryScreen from "./components/AccessoryScreen";
 import SettingsScreen from "./components/SettingsScreen";
 import ReaderView from "./components/ReaderView";
@@ -21,7 +22,7 @@ import InstallPrompt from "./components/InstallPrompt";
 import { useEffect, useRef } from "react";
 import marhabaLogo from "./imports/marhaba-logo.png";
 
-const appScreens = ["home", "identity-detail", "emergency", "business", "events", "accessory", "settings", "company"];
+const appScreens = ["home", "identity-detail", "emergency", "business", "events", "accessory", "my-goals", "settings", "company"];
 
 function LoadingScreen() {
   return (
@@ -81,6 +82,7 @@ function AppShell() {
       {screen === "business" && <BusinessScreen />}
       {screen === "events" && <EventsScreen />}
       {screen === "accessory" && <AccessoryScreen />}
+      {screen === "my-goals" && <MyGoalsScreen />}
       {screen === "settings" && <SettingsScreen />}
       {screen === "company" && <CompanyScreen />}
       {screen === "create-choose" && <ChooseServiceScreen />}
