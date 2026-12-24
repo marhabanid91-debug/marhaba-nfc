@@ -142,6 +142,8 @@ export interface GiftPublic {
   /** صورة وعنوان لوحة الأهداف: عامّان. الأهداف نفسها خاصة بالمالك ولا تظهر هنا. */
   board_image?: string | null;
   board_title?: string | null;
+  /** مفاتيح الميزات التي أخفتها المالكة (المحتوى المخفي يصل فارغاً من قاعدة البيانات) */
+  gift_hidden?: string[] | null;
 }
 
 /** رابط الكتالوج: https فقط، يُفتح في تبويب جديد */
@@ -160,7 +162,11 @@ export async function getGiftBySerial(rawSerial: string): Promise<GiftPublic | n
   try {
     const q = (cols: string) =>
       supabase.from("gift_public").select(cols).ilike("serial", rawSerial.trim()).maybeSingle();
-    let { data, error } = await q("serial, status, gift_title, gift_url, gift_catalog, gift_items, gift_promo, board_image, board_title");
+    let { data, error } = await q("serial, status, gift_title, gift_url, gift_catalog, gift_items, gift_promo, board_image, board_title, gift_hidden");
+    if (error) {
+      // قبل تشغيل gift-features.sql
+      ({ data, error } = await q("serial, status, gift_title, gift_url, gift_catalog, gift_items, gift_promo, board_image, board_title"));
+    }
     if (error) {
       // قبل تشغيل gift-board-public.sql
       ({ data, error } = await q("serial, status, gift_title, gift_url, gift_catalog, gift_items, gift_promo"));
