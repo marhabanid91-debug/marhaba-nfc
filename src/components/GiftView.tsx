@@ -30,6 +30,7 @@ export default function GiftView() {
   useEffect(() => {
     if (statSerial) trackOpen("gift", statSerial);
   }, [statSerial]);
+  const goalsHidden = !!gift?.gift_hidden?.includes("goals");
   const isEmpty = !gift?.gift_title && !gift?.board_image && items.length === 0 && !catalog && !promo.follow && promo.offers.length === 0;
 
   return (
@@ -72,8 +73,8 @@ export default function GiftView() {
           {gift.serial && (
             <GoalsTracker
               serial={gift.serial} hideIfNotOwner
-              publicImage={gift.board_image} publicTitle={gift.board_title}
-              onLogin={supabaseUser ? undefined : () => setScreen("auth")}
+              publicImage={goalsHidden ? null : gift.board_image} publicTitle={goalsHidden ? null : gift.board_title}
+              onLogin={supabaseUser || goalsHidden ? undefined : () => setScreen("auth")}
             />
           )}
 
