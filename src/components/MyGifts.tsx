@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import StatsBox from "./StatsBox";
 import GoalsTracker from "./GoalsTracker";
+import GiftFeatures from "./GiftFeatures";
 import { copyText, shareLink } from "../lib/share";
 import { loadStats } from "../lib/stats";
 import { COUNTRIES, splitPhone, joinPhone } from "../lib/countries";
@@ -286,6 +287,7 @@ function GiftRow({
         <button type="button" onClick={shareStats} style={{ ...quickBtn, width: "100%" }}>📊 مشاركة الإحصائيات</button>
       </div>
       <GiftTransfer serial={g.serial} />
+      <GiftFeatures serial={g.serial} />
       <GoalsTracker serial={g.serial} collapsible />
       {linkMsg && <p style={{ fontSize: 12.5, color: "#22c55e", margin: 0, padding: "0 14px 10px" }}>{linkMsg}</p>}
       {!open && msg && <p style={{ fontSize: 12.5, color: "#22c55e", margin: 0, padding: "0 14px 10px" }}>{msg}</p>}
