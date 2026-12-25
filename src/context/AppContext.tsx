@@ -91,8 +91,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const s = localStorage.getItem("pending_serial");
     return s ? { serial_number: s, status: "available", identity_id: null } : null;
   });
+  // تبويب «إنشاء حساب» يظهر فقط لمن لم يسجّل دخولاً من هذا الجهاز قط وجاء لتفعيل بطاقة؛ غير ذلك يفتح «تسجيل الدخول»
   const [authMode, setAuthMode] = useState<"login" | "register">(
-    localStorage.getItem("pending_serial") || localStorage.getItem("pending_claim_code") || localStorage.getItem("pending_gift") ? "register" : "login"
+    !localStorage.getItem("marhaba_has_account") &&
+    (localStorage.getItem("pending_serial") || localStorage.getItem("pending_claim_code") || localStorage.getItem("pending_gift")) ? "register" : "login"
   );
   // الرقم المتوقع عند مسح بطاقة غير مفعّلة (يجب على الزائر إدخاله قبل أي تسجيل)
   const [gateSerial, setGateSerial] = useState<string | null>(null);
@@ -307,6 +309,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       if (session?.user) {
         const su = session.user;
+        try { localStorage.setItem("marhaba_has_account", "1"); } catch { /* ignore */ }
         setSupabaseUser(su);
         const shouldReload = (event === "SIGNED_IN" || event === "INITIAL_SESSION") && loadedForRef.current !== su.id;
 
